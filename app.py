@@ -262,23 +262,39 @@ app.secret_key = "monitor-linea-clave-secreta"
 LOGIN_HTML = """<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Iniciar sesión</title>
+<meta name="color-scheme" content="dark">
+<title>Iniciar sesión - Monitor de línea</title>
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0f1419;font-family:system-ui,Segoe UI,Arial,sans-serif;color:#e6e6e6}
-form{background:#1a212b;padding:32px;border-radius:12px;width:300px;box-shadow:0 8px 30px #0008}
-h1{font-size:20px;margin:0 0 20px;text-align:center}
-input{width:100%;box-sizing:border-box;padding:10px;margin-bottom:14px;border-radius:6px;
-border:1px solid #333c4a;background:#0f1419;color:#fff;font-size:15px}
-button{width:100%;padding:10px;border:0;border-radius:6px;background:#e4002b;color:#fff;
-font-size:15px;cursor:pointer}
-.err{color:#ff6b6b;font-size:14px;text-align:center;margin-bottom:12px}
+:root{--bg:#0C1B1C;--panel:#132627;--panel2:#1B3335;--line:#2A4547;--txt:#E6F2EF;--mut:#8FADA7;--bad:#F0605A;--acc:#4FC3CF}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--txt);
+font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+form{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:32px 30px}
+.marca{width:46px;height:46px;border-radius:50%;margin:0 auto 18px;position:relative;
+background:repeating-conic-gradient(#F0605A 0 9deg,#B22A23 9deg 18deg)}
+.marca::after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--panel);box-shadow:inset 0 0 0 3px #F0605A}
+h1{font:600 22px/1.2 Bahnschrift,"Segoe UI Semibold",system-ui,sans-serif;text-align:center}
+p{color:var(--mut);text-align:center;font-size:14px;margin:6px 0 24px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:6px}
+input{width:100%;padding:11px 12px;margin-bottom:16px;border-radius:8px;border:1px solid var(--line);
+background:var(--panel2);color:var(--txt);font-size:15px}
+input:focus{outline:2px solid var(--acc);outline-offset:1px;border-color:transparent}
+button{width:100%;padding:12px;border:0;border-radius:8px;background:var(--acc);color:#062123;
+font:600 15px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+button:focus-visible{outline:3px solid var(--txt);outline-offset:2px}
+.err{background:rgba(240,96,90,.14);color:var(--bad);font-size:14px;text-align:center;padding:9px 12px;
+border-radius:8px;margin-bottom:16px}
 </style></head><body>
 <form method="post">
-<h1>Monitor de línea</h1>
+<div class="marca" aria-hidden="true"></div>
+<h1>Monitor de línea de embotellado</h1>
+<p>Inicia sesión para continuar</p>
 {ERROR}
-<input name="usuario" placeholder="Usuario" autofocus required>
-<input name="clave" type="password" placeholder="Contraseña" required>
+<label for="usuario">Usuario</label>
+<input id="usuario" name="usuario" autocomplete="username" autofocus required>
+<label for="clave">Contraseña</label>
+<input id="clave" name="clave" type="password" autocomplete="current-password" required>
 <button type="submit">Entrar</button>
 </form></body></html>"""
 

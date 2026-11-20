@@ -3,87 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Monitor de Línea de Embotellado</title>
-<style>
-:root{
-  --bg:#0b0f14; --panel:#121923; --panel2:#182231; --line:#243247;
-  --txt:#e8eef7; --mut:#8a9bb2; --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b; --acc:#38bdf8;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;min-height:100vh}
-.wrap{max-width:1280px;margin:0 auto;padding:20px}
-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line);margin-bottom:20px}
-h1{font-size:20px;font-weight:600;letter-spacing:.3px}
-h1 small{display:block;font-size:12px;color:var(--mut);font-weight:400;margin-top:3px;letter-spacing:1px;text-transform:uppercase}
-.hright{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.status{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:7px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:pulse 1.8s infinite}
-.status.off .dot{background:var(--bad);animation:none}
-@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
-.clock{text-align:right;font-variant-numeric:tabular-nums}
-.clock b{display:block;font-size:20px;font-weight:600}
-.clock span{font-size:12px;color:var(--mut);text-transform:capitalize}
-.grid{display:grid;gap:16px}
-.kpis{grid-template-columns:repeat(4,1fr);margin-bottom:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
-.kpi .lbl{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:1px}
-.kpi .val{font-size:44px;font-weight:700;margin:8px 0 4px;font-variant-numeric:tabular-nums;line-height:1}
-.kpi .sub{font-size:13px;color:var(--mut)}
-.kpi.ok .val{color:var(--ok)} .kpi.bad .val{color:var(--bad)} .kpi.acc .val{color:var(--acc)}
-.kpi{position:relative;overflow:hidden}
-.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
-.kpi.ok::before{background:var(--ok)} .kpi.bad::before{background:var(--bad)} .kpi.acc::before{background:var(--acc)}
-.main{grid-template-columns:2fr 1fr}
-.card h2{font-size:14px;font-weight:600;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
-.card h2 span{font-size:12px;color:var(--mut);font-weight:400}
-.chart{display:flex;align-items:flex-end;gap:4px;height:190px;padding-top:8px}
-.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative;cursor:default}
-.bar i{display:block;width:100%;min-height:0}
-.bar .g{background:var(--ok);border-radius:3px 3px 0 0;opacity:.85}
-.bar .b{background:var(--bad)}
-.bar.now .g{opacity:1;box-shadow:0 0 10px rgba(34,197,94,.5)}
-.bar:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#000;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;white-space:nowrap;z-index:5}
-.axis{display:flex;gap:4px;margin-top:6px}
-.axis span{flex:1;text-align:center;font-size:10px;color:var(--mut)}
-.legend{display:flex;gap:16px;font-size:12px;color:var(--mut);margin-top:12px}
-.legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
-.def{margin-bottom:14px}
-.def .row{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px}
-.def .track{height:8px;background:var(--panel2);border-radius:6px;overflow:hidden}
-.def .fill{height:100%;background:var(--bad);border-radius:6px;transition:width .5s}
-.log{list-style:none;max-height:230px;overflow:auto}
-.log li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
-.log li:last-child{border:0}
-.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px}
-.tag.ok{background:rgba(34,197,94,.15);color:var(--ok)} .tag.bad{background:rgba(239,68,68,.15);color:var(--bad)}
-.log time{color:var(--mut);font-variant-numeric:tabular-nums;margin-left:auto;font-size:12px}
-.camhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.camhead p{font-size:13px;color:var(--mut);margin-top:3px}
-.btn{background:var(--acc);color:#04202e;border:0;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;transition:filter .15s}
-.btn:hover{filter:brightness(1.1)}
-.btn.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
-.camwrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s ease}
-.camwrap.open{grid-template-rows:1fr}
-.camin{overflow:hidden}
-.camtools{display:flex;gap:10px;margin:16px 0 12px;flex-wrap:wrap}
-select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13px;min-width:220px}
-.video{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;max-height:560px;margin:0 auto}
-.video video,.video img{width:100%;height:100%;object-fit:contain;display:block}
-.live{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.65);padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:7px;letter-spacing:1px}
-.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--bad);animation:pulse 1.8s infinite}
-.msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mut);font-size:14px}
-footer{margin-top:20px;text-align:center;font-size:12px;color:var(--mut)}
-.demo{color:var(--warn);font-weight:600}
-@media(max-width:980px){.kpis{grid-template-columns:repeat(2,1fr)}.main{grid-template-columns:1fr}}
-@media(max-width:520px){.kpi .val{font-size:34px}.wrap{padding:14px}}
-</style>
+<link rel="stylesheet" href="/static/css/estilos.css">
 </head>
 <body>
 <div class="wrap">
 
 <header>
-  <h1>Monitor de Línea de Embotellado<small>Inspección visual · Operación continua 24/7</small></h1>
+  <h1><span class="marca" aria-hidden="true"></span>Monitor de línea de embotellado<small>Inspección visual, operación continua 24/7</small></h1>
   <div class="hright">
+    <div class="user"><a href="/logout">Cerrar sesión</a></div>
     <div class="status" id="status"><i class="dot"></i><span id="statusTxt">EN OPERACIÓN</span></div>
     <div class="clock"><b id="hora">--:--:--</b><span id="fecha"></span></div>
   </div>
@@ -93,12 +23,21 @@ footer{margin-top:20px;text-align:center;font-size:12px;color:var(--mut)}
   <div class="card kpi acc"><div class="lbl">Botellas inspeccionadas</div><div class="val" id="total">0</div><div class="sub" id="rate">0 botellas/min</div></div>
   <div class="card kpi ok"><div class="lbl">Aprobadas</div><div class="val" id="buenas">0</div><div class="sub" id="pctBuenas">0 %</div></div>
   <div class="card kpi bad"><div class="lbl">Dañadas / rechazadas</div><div class="val" id="danadas">0</div><div class="sub" id="pctDanadas">0 %</div></div>
-  <div class="card kpi"><div class="lbl">Tiempo en operación</div><div class="val" id="uptime" style="font-size:34px;padding-top:6px">00:00:00</div><div class="sub">desde el inicio de sesión</div></div>
+  <div class="card kpi"><div class="lbl">Tiempo en operación</div><div class="val" id="uptime" style="font-size:34px;padding-top:6px">00:00:00</div><div class="sub">desde que abriste esta página</div></div>
+</section>
+
+<section class="grid two">
+  <div class="card"><h2>Alertas <span id="nAle">0 activas</span></h2><ul class="log" id="alertas"></ul></div>
+  <div class="card"><h2>Telemetría del equipo <span id="telSim"></span></h2>
+    <div class="grid three" id="tel"></div>
+    <div class="def" style="margin:14px 0 0"><div class="row"><span>Salud del equipo</span><b id="salTxt">100 %</b></div>
+      <div class="track"><div class="fill" id="salBar" style="width:100%;background:var(--ok)"></div></div></div>
+  </div>
 </section>
 
 <section class="grid main">
   <div class="card">
-    <h2>Producción por hora <span>Últimas 24 horas</span></h2>
+    <h2>Producción por hora <span>Hoy <button class="btn sec" id="csv" style="padding:4px 10px;font-size:12px;margin-left:10px">Exportar CSV</button></span></h2>
     <div class="chart" id="chart"></div>
     <div class="axis" id="axis"></div>
     <div class="legend"><div><b style="background:var(--ok)"></b>Aprobadas</div><div><b style="background:var(--bad)"></b>Dañadas</div></div>
@@ -142,153 +81,13 @@ footer{margin-top:20px;text-align:center;font-size:12px;color:var(--mut)}
 <footer id="foot"></footer>
 </div>
 
-<script>
-/* ============ CONFIGURACIÓN ============
-   API_URL: cuando tengas tu backend (Flask), pon aquí la dirección, por ejemplo
-   "http://localhost:5000/api/estadisticas". Si es null, la página corre en MODO DEMOSTRACIÓN.
-   El JSON esperado:
-   { "total":120, "buenas":115, "danadas":5, "botellas_por_min":42,
-     "defectos":{"tapa":2,"etiqueta":2,"deformada":1},
-     "por_hora":[{"b":50,"d":2}, ... 24 elementos, índice = hora del día],
-     "eventos":[{"hora":"14:32:10","ok":false,"detalle":"Tapa faltante"}] }
-*/
-const CONFIG = { API_URL: "/api/estadisticas", POLL_MS: 1000 };
+<script src="/static/js/config.js"></script>
+<script src="/static/js/vista.js"></script>
+<script src="/static/js/reloj.js"></script>
+<script src="/static/js/datos.js"></script>
+<script src="/static/js/camara.js"></script>
+<script src="/static/js/telemetria.js"></script>
+<script src="/static/js/exportar.js"></script>
 
-const $ = id => document.getElementById(id);
-const nombres = { tapa:"Tapa", etiqueta:"Etiqueta", deformada:"Botella deformada" };
-const detalles = { tapa:"Tapa faltante o floja", etiqueta:"Etiqueta defectuosa", deformada:"Botella deformada" };
-
-let S = { total:0, buenas:0, danadas:0, rate:0, defectos:{tapa:0,etiqueta:0,deformada:0},
-          porHora:Array.from({length:24},()=>({b:0,d:0})), eventos:[] };
-const t0 = Date.now();
-const pad = n => String(n).padStart(2,"0");
-const fmt = n => n.toLocaleString("es-MX");
-const horaTxt = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-
-/* ---------- Render ---------- */
-function render(){
-  $("total").textContent = fmt(S.total);
-  $("buenas").textContent = fmt(S.buenas);
-  $("danadas").textContent = fmt(S.danadas);
-  $("rate").textContent = `${S.rate} botellas/min`;
-  const pb = S.total ? (S.buenas/S.total*100) : 0;
-  $("pctBuenas").textContent = `${pb.toFixed(1)} % del total`;
-  $("pctDanadas").textContent = `${(S.total?100-pb:0).toFixed(1)} % de rechazo`;
-
-  const max = Math.max(1, ...S.porHora.map(h=>h.b+h.d));
-  const hNow = new Date().getHours();
-  $("chart").innerHTML = S.porHora.map((h,i)=>{
-    const tot = h.b+h.d;
-    return `<div class="bar ${i===hNow?"now":""}" data-tip="${pad(i)}:00 · ${tot} (${h.d} dañadas)">
-      <i class="b" style="height:${h.d/max*100}%"></i><i class="g" style="height:${h.b/max*100}%"></i></div>`;
-  }).join("");
-
-  const dt = Object.values(S.defectos).reduce((a,b)=>a+b,0);
-  $("defTotal").textContent = `${dt} en total`;
-  $("defs").innerHTML = Object.keys(nombres).map(k=>{
-    const v = S.defectos[k]||0, p = dt? v/dt*100 : 0;
-    return `<div class="def"><div class="row"><span>${nombres[k]}</span><span>${v} · ${p.toFixed(0)} %</span></div>
-      <div class="track"><div class="fill" style="width:${p}%"></div></div></div>`;
-  }).join("");
-
-  $("log").innerHTML = S.eventos.slice(0,8).map(e=>
-    `<li><span class="tag ${e.ok?"ok":"bad"}">${e.ok?"OK":"DEFECTO"}</span><span>${e.detalle}</span><time>${e.hora}</time></li>`
-  ).join("") || `<li style="color:var(--mut)">Esperando botellas…</li>`;
-}
-
-/* ---------- Reloj y tiempo activo ---------- */
-$("axis").innerHTML = Array.from({length:24},(_,i)=>`<span>${i%3===0?pad(i):""}</span>`).join("");
-setInterval(()=>{
-  const d = new Date();
-  $("hora").textContent = horaTxt(d);
-  $("fecha").textContent = d.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-  const s = Math.floor((Date.now()-t0)/1000);
-  $("uptime").textContent = `${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`;
-},1000);
-
-/* ---------- Datos: API real o demostración ---------- */
-async function actualizar(){
-  try{
-    const r = await fetch(CONFIG.API_URL,{cache:"no-store"});
-    const j = await r.json();
-    S = { total:j.total, buenas:j.buenas, danadas:j.danadas, rate:j.botellas_por_min||0,
-          defectos:j.defectos, porHora:j.por_hora, eventos:(j.eventos||[]).slice().reverse() };
-    S.sistema = j.sistema || {}; setStatus(true); render(); pintarSistema();
-  }catch(e){ setStatus(false); }
-}
-function setStatus(on){
-  const s = S.sistema || {};
-  let t = "EN OPERACIÓN", ok = on;
-  if(!on) t = "SIN CONEXIÓN";
-  else if(!s.camara_ok){ t = "SIN CÁMARA"; ok = false; }
-  else if(!s.fondo){ t = "FALTA CALIBRAR FONDO"; ok = false; }
-  else if(!s.modelo){ t = "FALTA ENTRENAR"; ok = false; }
-  else if(!s.conteo_activo){ t = "CONTEO PAUSADO"; ok = false; }
-  $("status").classList.toggle("off",!ok); $("statusTxt").textContent = t;
-}
-
-function demoInicial(){
-  const h = new Date().getHours();
-  for(let i=0;i<=h;i++){
-    const tot = i===h ? 20 : 1500+Math.floor(Math.random()*300);
-    const d = Math.round(tot*(0.02+Math.random()*0.03));
-    S.porHora[i] = {b:tot-d, d};
-    S.total += tot; S.danadas += d; S.buenas += tot-d;
-    const k = Object.keys(nombres);
-    for(let j=0;j<d;j++) S.defectos[k[Math.floor(Math.random()*3)]]++;
-  }
-}
-function demoTick(){
-  const d = new Date(), malo = Math.random() < 0.05, h = d.getHours();
-  S.total++; S.rate = 40 + Math.floor(Math.random()*6);
-  let detalle = "Botella aprobada";
-  if(malo){
-    const k = Object.keys(nombres)[Math.floor(Math.random()*3)];
-    S.danadas++; S.defectos[k]++; S.porHora[h].d++; detalle = detalles[k];
-  } else { S.buenas++; S.porHora[h].b++; }
-  S.eventos.unshift({hora:horaTxt(d), ok:!malo, detalle});
-  S.eventos.length = Math.min(S.eventos.length, 30);
-  render();
-}
-
-if(CONFIG.API_URL){ actualizar(); setInterval(actualizar, CONFIG.POLL_MS); }
-else {
-  demoInicial(); render(); setInterval(demoTick, 1400);
-  $("foot").innerHTML = '<span class="demo">MODO DEMOSTRACIÓN</span> · los datos son simulados hasta conectar el sistema de visión';
-}
-
-/* ---------- Cámara en vivo y entrenamiento (solo bajo demanda) ---------- */
-const video = $("video"), camMsg = $("camMsg");
-const VACIO = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
-$("camBtn").addEventListener("click",()=>{
-  const abrir = !$("camwrap").classList.contains("open");
-  $("camwrap").classList.toggle("open",abrir);
-  $("camBtn").textContent = abrir ? "Ocultar cámara" : "Mostrar cámara";
-  $("camBtn").classList.toggle("sec",abrir);
-  if(abrir){
-    camMsg.hidden = false; camMsg.textContent = "Conectando con la cámara…";
-    video.src = "/video_feed?" + Date.now();
-    setTimeout(()=>{ camMsg.hidden = true; $("live").hidden = false; }, 900);
-  } else {
-    video.src = VACIO; $("live").hidden = true;   // corta la transmisión
-  }
-});
-async function api(url, body){
-  const r = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
-  return r.json();
-}
-const nota = t => { $("tnota").textContent = t; };
-$("tCap").onclick = async()=>{ nota((await api("/api/capturar",{categoria:$("tCat").value})).mensaje); actualizar(); };
-$("tEnt").onclick = async()=>{
-  $("tEnt").disabled = true; nota("Entrenando…");
-  nota((await api("/api/entrenar")).mensaje); $("tEnt").disabled = false; actualizar();
-};
-$("tPausa").onclick = async()=>{ await api("/api/conteo",{activo: !(S.sistema||{}).conteo_activo}); actualizar(); };
-function pintarSistema(){
-  const s = S.sistema || {};
-  $("tPausa").textContent = s.conteo_activo ? "Pausar conteo" : "Reanudar conteo";
-  $("tFotos").textContent = "Fotos: " + Object.entries(s.fotos||{}).map(([k,v])=>`${k} ${v}`).join(" · ");
-}
-</script>
 </body>
 </html>
