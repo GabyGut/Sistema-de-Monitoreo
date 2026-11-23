@@ -257,6 +257,8 @@ def bucle(indice):
 
 # ======================= Servidor =======================
 app = Flask(__name__)
+from dataset_manager import bp_dataset
+app.register_blueprint(bp_dataset)
 app.secret_key = "monitor-linea-clave-secreta"
 
 LOGIN_HTML = """<!DOCTYPE html>
