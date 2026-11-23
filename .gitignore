@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Modelos y resultados generados
+runs/
+weights/
+*.pt
+*.onnx
+
+# Datos de entrenamiento locales
+dataset_yolo/images/**/*.jpg
+dataset_yolo/images/**/*.jpeg
+dataset_yolo/images/**/*.png
+dataset_yolo/labels/**/*.txt
+
+# Temporales
+.DS_Store
+Thumbs.db
