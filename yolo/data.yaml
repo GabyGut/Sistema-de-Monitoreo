@@ -1,0 +1,11 @@
+# Configuración Ultralytics YOLO Detection.
+path: ../dataset_yolo
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: botella
+  1: tapa_faltante
+  2: etiqueta_mala
+  3: deformada
