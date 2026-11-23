@@ -21,7 +21,7 @@ import cv2
 
 # ----------------------------- CONFIGURACIÓN -----------------------------
 CAMARA_INDEX = 0             # Prueba 0, 1, 2... hasta dar con DroidCam
-ANCHO, ALTO = 1280, 720     # 720p es suficiente
+ANCHO, ALTO = 640, 480      # Resolución compatible con DroidCam en Raspberry Pi
 CARPETA_BASE = "dataset"
 
 CATEGORIAS = {
@@ -38,15 +38,18 @@ GUIA_Y1, GUIA_Y2 = 0.05, 0.95
 
 
 def abrir_camara(indice):
-    """Abre la cámara. En Windows prueba primero DirectShow y luego el default."""
-    for backend in (cv2.CAP_DSHOW, cv2.CAP_ANY):
-        cap = cv2.VideoCapture(indice, backend)
-        if cap.isOpened():
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, ANCHO)
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, ALTO)
-            return cap
+    """Abre la cámara DroidCam en Raspberry Pi mediante Video4Linux2."""
+    cap = cv2.VideoCapture(indice, cv2.CAP_V4L2)
+
+    if not cap.isOpened():
         cap.release()
-    return None
+        return None
+
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, ANCHO)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, ALTO)
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
+    return cap
 
 
 def listar_camaras(maximo=6):
