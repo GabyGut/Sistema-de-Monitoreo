@@ -261,6 +261,10 @@ from dataset_manager import bp_dataset
 app.register_blueprint(bp_dataset)
 app.secret_key = "monitor-linea-clave-secreta"
 
+# Rutas adicionales para hardware y configuración de red desde la interfaz web.
+from modulos_hardware import registrar_rutas
+registrar_rutas(app)
+
 LOGIN_HTML = """<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
