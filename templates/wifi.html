@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Configurar Wi-Fi | Sistema de Monitoreo</title>
+<link rel="stylesheet" href="/static/css/estilos.css"></head>
+<body><div class="wrap">
+<header>
+  <h1><span class="marca" aria-hidden="true"></span>Configuración de Wi-Fi<small>Administra la red de la Raspberry Pi desde el navegador</small></h1>
+  <div class="hright">
+    <div class="menu-wrap">
+      <button class="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menuPanel"><span></span><span></span><span></span></button>
+      <nav class="menu-panel" id="menuPanel" hidden>
+        <a href="/">Monitor de línea</a><a href="/servos">Servomotores</a><a href="/wifi" aria-current="page">Configurar Wi-Fi</a><a href="/logout">Cerrar sesión</a>
+      </nav>
+    </div>
+  </div>
+</header>
+<section class="card wifi-card">
+  <div class="wifi-status"><div><span class="eyebrow">RED ACTUAL</span><h2 id="redActual">Consultando…</h2><p id="ipActual" class="muted">Buscando dirección IP…</p></div>
+    <button class="btn sec" type="button" id="actualizar">Buscar redes</button></div>
+  <label for="redes">Red Wi-Fi disponible</label>
+  <select id="redes" class="wifi-select"><option value="">Buscando redes…</option></select>
+  <label for="claveWifi">Contraseña de la red</label>
+  <input id="claveWifi" class="wifi-password" type="password" autocomplete="new-password" placeholder="Contraseña (si la red lo requiere)">
+  <button class="btn" type="button" id="conectar">Conectar a esta red</button>
+  <p id="wifiMensaje" class="feedback" role="status">La Raspberry Pi seguirá usando la conexión actual hasta que se aplique otra red.</p>
+</section>
+<section class="card safety-note">
+  <h2>Antes de cambiar de red</h2>
+  <p>Si eliges otra red, la conexión de esta página puede interrumpirse mientras la Raspberry Pi se conecta. Después tendrás que abrir el sistema usando la nueva IP que le asigne el router.</p>
+  <p>Esta sección solo configura la interfaz Wi-Fi <b>wlan0</b>; no modifica Ethernet.</p>
+</section>
+</div>
+<script src="/static/js/menu.js"></script>
+<script>
+const redes=document.getElementById('redes'), mensaje=document.getElementById('wifiMensaje');
+async function cargarRedes(){
+  redes.innerHTML='<option value="">Buscando redes…</option>';
+  try{
+    const r=await fetch('/api/wifi/redes'); const d=await r.json();
+    if(!r.ok||!d.ok) throw new Error(d.mensaje||'No se pudieron buscar redes.');
+    document.getElementById('redActual').textContent=d.conexion&&d.conexion!=='--'?d.conexion:'Sin conexión identificada';
+    document.getElementById('ipActual').textContent=d.ip?'IP de wlan0: '+d.ip:'No se detectó una dirección IPv4';
+    redes.innerHTML='';
+    if(!d.redes.length){redes.innerHTML='<option value="">No se encontraron redes</option>';return;}
+    for(const red of d.redes){
+      const op=document.createElement('option'); op.value=red.ssid;
+      op.textContent=red.ssid+' · '+red.senal+'% · '+(red.protegida?'Protegida':'Abierta');
+      op.dataset.protegida=red.protegida?'1':'0'; redes.appendChild(op);
+    }
+  }catch(e){redes.innerHTML='<option value="">Error al buscar redes</option>';mensaje.textContent=e.message;}
+}
+document.getElementById('actualizar').addEventListener('click',cargarRedes);
+redes.addEventListener('change',()=>{document.getElementById('claveWifi').required=redes.selectedOptions[0]?.dataset.protegida==='1';});
+document.getElementById('conectar').addEventListener('click',async()=>{
+  const ssid=redes.value, clave=document.getElementById('claveWifi').value;
+  if(!ssid){mensaje.textContent='Selecciona una red primero.';return;}
+  if(redes.selectedOptions[0]?.dataset.protegida==='1'&&!clave){mensaje.textContent='Escribe la contraseña de la red.';return;}
+  mensaje.textContent='Conectando… no cierres esta página.';
+  try{
+    const r=await fetch('/api/wifi/conectar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid,clave})});
+    const d=await r.json(); if(!r.ok||!d.ok) throw new Error(d.mensaje||'No se pudo conectar.');
+    mensaje.textContent=d.mensaje;
+    document.getElementById('claveWifi').value='';
+    setTimeout(cargarRedes,5000);
+  }catch(e){mensaje.textContent=e.message;}
+});
+cargarRedes();
+</script></body></html>
