@@ -135,3 +135,20 @@ footer{margin-top:22px;text-align:center;font-size:13px;color:var(--mut)}
 .wifi-password{margin-bottom:16px}
 .wifi-card>.btn{width:100%}
 @media(max-width:650px){.servo-grid{grid-template-columns:1fr}.wifi-status{align-items:flex-start;flex-direction:column}.wifi-status .btn{width:100%}}
+
+
+/* Control de velocidad y arranque/parada de MG995 */
+.servo-speed{max-width:680px;margin:24px 0}
+.speed-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+.speed-head label{font-weight:600}
+.speed-head output{font:600 20px var(--num);color:var(--acc);font-variant-numeric:tabular-nums}
+.servo-speed .range-control{width:100%;accent-color:var(--acc)}
+.servo-actions{display:flex;gap:12px;flex-wrap:wrap}
+.servo-actions .btn{min-width:190px}
+.btn.stop{background:var(--bad);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.servo-readouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}
+.servo-readouts>div{display:flex;justify-content:space-between;gap:8px;padding:13px 15px;background:var(--panel2);border:1px solid var(--line);border-radius:9px}
+.servo-readouts span{color:var(--mut);font-size:13px}
+.servo-readouts strong{font-variant-numeric:tabular-nums;color:var(--acc)}
+@media(max-width:560px){.servo-actions{flex-direction:column}.servo-actions .btn{width:100%}.servo-readouts{grid-template-columns:1fr}}
