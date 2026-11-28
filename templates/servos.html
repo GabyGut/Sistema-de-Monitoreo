@@ -41,6 +41,15 @@
         <div class="servo-visual-unit"><span class="servo-symbol">S2</span><span>MG995 · GPIO 19</span></div>
       </div>
 
+      <div class="servo-direction">
+        <label for="direccion">Dirección del movimiento</label>
+        <select id="direccion" class="range-control">
+          <option value="derecha">→ Hacia la derecha</option>
+          <option value="izquierda">← Hacia la izquierda</option>
+        </select>
+        <small>El movimiento avanza en la dirección elegida y se detiene al llegar al extremo. No cambia de sentido automáticamente.</small>
+      </div>
+
       <div class="servo-speed">
         <div class="speed-head"><label for="velocidad">Velocidad de movimiento</label><output id="valorVelocidad">5 / 10</output></div>
         <input id="velocidad" class="range-control" type="range" min="1" max="10" value="5" step="1">
@@ -52,7 +61,7 @@
         <button class="btn stop" id="detener" type="button" disabled><span aria-hidden="true">■</span> Detener</button>
       </div>
 
-      <p id="servoMensaje" class="feedback" role="status" aria-live="polite">Interfaz preparada. El hardware se configurará al conectar los servos a la Raspberry Pi.</p>
+      <p id="servoMensaje" class="feedback" role="status" aria-live="polite">Selecciona una dirección y comienza el movimiento.</p>
 
       <div class="servo-readouts">
         <div><span>Posición servo 1</span><strong id="angulo1">90°</strong></div>
@@ -64,71 +73,119 @@
       <div class="info-icon" aria-hidden="true">i</div>
       <div>
         <h3>Configuración de hardware prevista</h3>
-        <p>El control está preparado para utilizar los pines GPIO de la Raspberry Pi 5, sin tarjeta PCA9685. La señal del primer MG995 irá al GPIO 18 y la del segundo al GPIO 19.</p>
-        <p>Los MG995 son servos de posición. El control de velocidad regula la rapidez del desplazamiento entre posiciones; no representa RPM ni giro continuo de 360°.</p>
-        <p class="servo-warning"><strong>Alimentación:</strong> utiliza tu fuente externa regulada para los servos. Une el GND de esa fuente con un GND de la Raspberry Pi. No alimentes los MG995 desde el pin 5 V de la Raspberry.</p>
+        <p>El control utiliza GPIO18 para el primer MG995 y GPIO19 para el segundo. Ambos reciben la misma posición.</p>
+        <p>Los MG995 son servos de posición. La velocidad regula la rapidez del desplazamiento angular; no representa RPM ni giro continuo de 360°.</p>
+        <p class="servo-warning"><strong>Alimentación:</strong> utiliza una fuente externa regulada para los servos. Une el GND de esa fuente con un GND de la Raspberry Pi. No alimentes los MG995 desde el pin 5 V de la Raspberry.</p>
+        <p>La indicación derecha/izquierda corresponde a aumentar/disminuir el ángulo. Según cómo estén montados físicamente, puede ser necesario intercambiar esos nombres.</p>
       </div>
     </section>
   </main>
 </div>
 <script src="/static/js/menu.js"></script>
 <script>
-const velocidad=document.getElementById('velocidad');
-const valorVelocidad=document.getElementById('valorVelocidad');
-const estado=document.getElementById('estadoMovimiento');
-const mensaje=document.getElementById('servoMensaje');
-const iniciar=document.getElementById('iniciar');
-const detener=document.getElementById('detener');
-let activo=false;
-velocidad.addEventListener('input',()=>{
-  valorVelocidad.textContent=velocidad.value+' / 10';
-  if(activo) actualizarVelocidad();
+const velocidad = document.getElementById('velocidad');
+const valorVelocidad = document.getElementById('valorVelocidad');
+const direccion = document.getElementById('direccion');
+const estado = document.getElementById('estadoMovimiento');
+const mensaje = document.getElementById('servoMensaje');
+const iniciar = document.getElementById('iniciar');
+const detener = document.getElementById('detener');
+
+let activo = false;
+
+velocidad.addEventListener('input', () => {
+  valorVelocidad.textContent = velocidad.value + ' / 10';
+  if (activo) actualizarVelocidad();
 });
-async function llamada(url,body){
-  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
-  const d=await r.json();
-  if(!r.ok||!d.ok) throw new Error(d.mensaje||'No se pudo completar la operación.');
+
+async function llamada(url, body) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body || {})
+  });
+  const d = await r.json();
+  if (!r.ok || !d.ok) throw new Error(d.mensaje || 'No se pudo completar la operación.');
   return d;
 }
-function pintar(running,angle){
-  activo=running;
-  estado.innerHTML='<span class="status-light"></span>'+(running?'En movimiento':'Detenidos');
-  estado.className='tag '+(running?'ok':'warn');
-  iniciar.disabled=running;
-  detener.disabled=!running;
-  if(Number.isFinite(angle)){
-    document.getElementById('angulo1').textContent=angle+'°';
-    document.getElementById('angulo2').textContent=angle+'°';
+
+function pintar(running, angle, direction) {
+  activo = running;
+  estado.innerHTML = '<span class="status-light"></span>' + (running ? 'En movimiento' : 'Detenidos');
+  estado.className = 'tag ' + (running ? 'ok' : 'warn');
+  iniciar.disabled = running;
+  detener.disabled = !running;
+  direccion.disabled = running;
+
+  if (direction === 1) direccion.value = 'derecha';
+  if (direction === -1) direccion.value = 'izquierda';
+
+  if (Number.isFinite(angle)) {
+    document.getElementById('angulo1').textContent = angle + '°';
+    document.getElementById('angulo2').textContent = angle + '°';
   }
 }
-async function actualizarVelocidad(){
-  try{
-    const d=await llamada('/api/servos/iniciar',{velocidad:Number(velocidad.value)});
-    mensaje.textContent=d.mensaje;
-  }catch(e){mensaje.textContent=e.message;}
+
+async function actualizarVelocidad() {
+  try {
+    const d = await llamada('/api/servos/iniciar', {
+      velocidad: Number(velocidad.value),
+      direccion: direccion.value
+    });
+    mensaje.textContent = d.mensaje;
+  } catch (e) {
+    mensaje.textContent = e.message;
+  }
 }
-iniciar.addEventListener('click',async()=>{
-  iniciar.disabled=true; mensaje.textContent='Inicializando GPIO y preparando movimiento…';
-  try{
-    const d=await llamada('/api/servos/iniciar',{velocidad:Number(velocidad.value)});
-    pintar(true,90); mensaje.textContent=d.mensaje;
-  }catch(e){pintar(false);mensaje.textContent=e.message;}
+
+iniciar.addEventListener('click', async () => {
+  iniciar.disabled = true;
+  mensaje.textContent = 'Inicializando GPIO y preparando movimiento…';
+
+  try {
+    const d = await llamada('/api/servos/iniciar', {
+      velocidad: Number(velocidad.value),
+      direccion: direccion.value
+    });
+    pintar(true, 90, d.direction);
+    mensaje.textContent = d.mensaje;
+  } catch (e) {
+    pintar(false);
+    mensaje.textContent = e.message;
+  }
 });
-detener.addEventListener('click',async()=>{
-  detener.disabled=true; mensaje.textContent='Deteniendo movimiento…';
-  try{
-    const d=await llamada('/api/servos/detener');
-    pintar(false); mensaje.textContent=d.mensaje;
-  }catch(e){mensaje.textContent=e.message;detener.disabled=false;}
+
+detener.addEventListener('click', async () => {
+  detener.disabled = true;
+  mensaje.textContent = 'Deteniendo movimiento…';
+
+  try {
+    const d = await llamada('/api/servos/detener');
+    pintar(false);
+    mensaje.textContent = d.mensaje;
+  } catch (e) {
+    mensaje.textContent = e.message;
+    detener.disabled = false;
+  }
 });
-async function consultarEstado(){
-  try{
-    const r=await fetch('/api/servos/estado'); const d=await r.json();
-    if(d.ok){pintar(d.running,d.angle);velocidad.value=d.speed;valorVelocidad.textContent=d.speed+' / 10';}
-  }catch(e){}
+
+async function consultarEstado() {
+  try {
+    const r = await fetch('/api/servos/estado');
+    const d = await r.json();
+
+    if (d.ok) {
+      pintar(d.running, d.angle, d.direction);
+      velocidad.value = d.speed;
+      valorVelocidad.textContent = d.speed + ' / 10';
+    }
+  } catch (e) {
+    // La siguiente consulta volverá a intentar obtener el estado.
+  }
 }
+
 consultarEstado();
-setInterval(consultarEstado,1500);
+setInterval(consultarEstado, 1500);
 </script>
 </body>
 </html>
