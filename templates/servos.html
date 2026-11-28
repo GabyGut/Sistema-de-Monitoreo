@@ -1,43 +1,75 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark"><title>Servomotores | Sistema de Monitoreo</title>
-<link rel="stylesheet" href="/static/css/estilos.css"></head>
-<body><div class="wrap">
-<header>
-  <h1><span class="marca" aria-hidden="true"></span>Control de servomotores<small>Sistema de monitoreo de línea de embotellado</small></h1>
-  <div class="hright"><div class="menu-wrap">
-    <button class="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menuPanel"><span></span><span></span><span></span></button>
-    <nav class="menu-panel" id="menuPanel" hidden>
-      <a href="/">Monitor de línea</a><a href="/servos" aria-current="page">Servomotores</a><a href="/wifi">Configurar Wi-Fi</a><a href="/logout">Cerrar sesión</a>
-    </nav>
-  </div></div>
-</header>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Servomotores | Sistema de Monitoreo</title>
+  <link rel="stylesheet" href="/static/css/estilos.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="marca" aria-hidden="true"></span>Control de servomotores<small>Sistema de monitoreo de línea de embotellado</small></h1>
+    <div class="hright"><div class="menu-wrap">
+      <button class="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menuPanel"><span></span><span></span><span></span></button>
+      <nav class="menu-panel" id="menuPanel" hidden>
+        <a href="/">Monitor de línea</a><a href="/servos" aria-current="page">Servomotores</a><a href="/wifi">Configurar Wi-Fi</a><a href="/logout">Cerrar sesión</a>
+      </nav>
+    </div></div>
+  </header>
 
-<section class="card control-intro">
-  <h2>Control de movimiento <span id="estadoMovimiento" class="tag warn">Detenidos</span></h2>
-  <p>Los dos MG995 se mueven sincronizados. Ajusta la velocidad y pulsa iniciar o detener.</p>
-  <div class="servo-speed">
-    <div class="speed-head"><label for="velocidad">Velocidad de movimiento</label><output id="valorVelocidad">5 / 10</output></div>
-    <input id="velocidad" class="range-control" type="range" min="1" max="10" value="5" step="1">
-    <div class="range-labels"><span>1 · Muy lento</span><span>10 · Rápido</span></div>
-  </div>
-  <div class="servo-actions">
-    <button class="btn" id="iniciar" type="button"><span aria-hidden="true">▶</span> Iniciar servos</button>
-    <button class="btn stop" id="detener" type="button" disabled><span aria-hidden="true">■</span> Detener servos</button>
-  </div>
-  <p id="servoMensaje" class="feedback" role="status" aria-live="polite">Preparado. Los servos están detenidos.</p>
-  <div class="servo-readouts">
-    <div><span>Servo 1 · Canal 0</span><strong id="angulo1">90°</strong></div>
-    <div><span>Servo 2 · Canal 1</span><strong id="angulo2">90°</strong></div>
-  </div>
-</section>
+  <main class="servo-page">
+    <div class="servo-page-heading">
+      <span class="eyebrow">MÓDULO DE ACTUADORES</span>
+      <h2>Panel de movimiento</h2>
+      <p>Control sincronizado de dos servomotores MG995 desde la Raspberry Pi 5.</p>
+    </div>
 
-<section class="card safety-note">
-  <h2>Cómo funciona el control de velocidad</h2>
-  <p>Los MG995 estándar son servos de posición: la Raspberry cambia gradualmente el ángulo de ambos entre 0° y 180°. El ajuste de velocidad controla qué tan rápido se envían esos pequeños pasos. Al llegar a un extremo, el movimiento cambia de sentido.</p>
-  <p><b>Detener</b> congela el movimiento y mantiene la última posición; <b>Iniciar</b> vuelve a comenzar el barrido. No es un control de RPM ni una rotación continua de 360°.</p>
-  <p><b>Hardware previsto:</b> Raspberry Pi 5 + PCA9685 por I²C; MG995 en canales 0 y 1. Alimenta los servos con fuente externa regulada de 5–6 V y capacidad suficiente (recomendación para dos MG995: 6 A), con GND común entre fuente, PCA9685 y Raspberry. No alimentes los motores desde el pin 5 V de la Raspberry.</p>
-</section>
+    <section class="card servo-control-card" aria-labelledby="tituloControl">
+      <div class="servo-card-top">
+        <div>
+          <span class="eyebrow">CONTROL MANUAL</span>
+          <h2 id="tituloControl">Movimiento de servos</h2>
+        </div>
+        <span id="estadoMovimiento" class="tag warn"><span class="status-light"></span>Detenidos</span>
+      </div>
+
+      <div class="servo-visual" aria-hidden="true">
+        <div class="servo-visual-unit"><span class="servo-symbol">S1</span><span>MG995 · GPIO 18</span></div>
+        <div class="servo-link"><span></span><span></span><span></span></div>
+        <div class="servo-visual-unit"><span class="servo-symbol">S2</span><span>MG995 · GPIO 19</span></div>
+      </div>
+
+      <div class="servo-speed">
+        <div class="speed-head"><label for="velocidad">Velocidad de movimiento</label><output id="valorVelocidad">5 / 10</output></div>
+        <input id="velocidad" class="range-control" type="range" min="1" max="10" value="5" step="1">
+        <div class="range-labels"><span>Lenta</span><span>Rápida</span></div>
+      </div>
+
+      <div class="servo-actions">
+        <button class="btn" id="iniciar" type="button"><span aria-hidden="true">▶</span> Iniciar movimiento</button>
+        <button class="btn stop" id="detener" type="button" disabled><span aria-hidden="true">■</span> Detener</button>
+      </div>
+
+      <p id="servoMensaje" class="feedback" role="status" aria-live="polite">Interfaz preparada. El hardware se configurará al conectar los servos a la Raspberry Pi.</p>
+
+      <div class="servo-readouts">
+        <div><span>Posición servo 1</span><strong id="angulo1">90°</strong></div>
+        <div><span>Posición servo 2</span><strong id="angulo2">90°</strong></div>
+      </div>
+    </section>
+
+    <section class="card servo-info-card">
+      <div class="info-icon" aria-hidden="true">i</div>
+      <div>
+        <h3>Configuración de hardware prevista</h3>
+        <p>El control está preparado para utilizar los pines GPIO de la Raspberry Pi 5, sin tarjeta PCA9685. La señal del primer MG995 irá al GPIO 18 y la del segundo al GPIO 19.</p>
+        <p>Los MG995 son servos de posición. El control de velocidad regula la rapidez del desplazamiento entre posiciones; no representa RPM ni giro continuo de 360°.</p>
+        <p class="servo-warning"><strong>Alimentación:</strong> utiliza tu fuente externa regulada para los servos. Une el GND de esa fuente con un GND de la Raspberry Pi. No alimentes los MG995 desde el pin 5 V de la Raspberry.</p>
+      </div>
+    </section>
+  </main>
 </div>
 <script src="/static/js/menu.js"></script>
 <script>
@@ -60,7 +92,7 @@ async function llamada(url,body){
 }
 function pintar(running,angle){
   activo=running;
-  estado.textContent=running?'En movimiento':'Detenidos';
+  estado.innerHTML='<span class="status-light"></span>'+(running?'En movimiento':'Detenidos');
   estado.className='tag '+(running?'ok':'warn');
   iniciar.disabled=running;
   detener.disabled=!running;
@@ -71,19 +103,19 @@ function pintar(running,angle){
 }
 async function actualizarVelocidad(){
   try{
-    await llamada('/api/servos/iniciar',{velocidad:Number(velocidad.value)});
-    mensaje.textContent='Velocidad actualizada a '+velocidad.value+'/10.';
+    const d=await llamada('/api/servos/iniciar',{velocidad:Number(velocidad.value)});
+    mensaje.textContent=d.mensaje;
   }catch(e){mensaje.textContent=e.message;}
 }
 iniciar.addEventListener('click',async()=>{
-  iniciar.disabled=true; mensaje.textContent='Iniciando movimiento…';
+  iniciar.disabled=true; mensaje.textContent='Inicializando GPIO y preparando movimiento…';
   try{
     const d=await llamada('/api/servos/iniciar',{velocidad:Number(velocidad.value)});
     pintar(true,90); mensaje.textContent=d.mensaje;
   }catch(e){pintar(false);mensaje.textContent=e.message;}
 });
 detener.addEventListener('click',async()=>{
-  detener.disabled=true; mensaje.textContent='Deteniendo…';
+  detener.disabled=true; mensaje.textContent='Deteniendo movimiento…';
   try{
     const d=await llamada('/api/servos/detener');
     pintar(false); mensaje.textContent=d.mensaje;
@@ -97,4 +129,6 @@ async function consultarEstado(){
 }
 consultarEstado();
 setInterval(consultarEstado,1500);
-</script></body></html>
+</script>
+</body>
+</html>

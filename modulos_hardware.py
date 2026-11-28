@@ -5,35 +5,35 @@ import time
 
 from flask import jsonify, render_template, request
 
-_pca = None
-_i2c = None
+_servos = None
 _servo_lock = threading.Lock()
 _motion_lock = threading.Lock()
 _motion = {"running": False, "speed": 5, "angle": 90, "direction": 1}
 _motion_thread = None
 
 
-def _obtener_pca():
-    global _pca, _i2c
-    if _pca is None:
-        import board
-        from adafruit_pca9685 import PCA9685
-        _i2c = board.I2C()
-        from adafruit_pca9685 import PCA9685
-        _pca = PCA9685(_i2c)
-        _pca.frequency = 50
-    return _pca
+def _obtener_servos():
+    """Inicializa dos MG995 mediante GPIO de la Raspberry Pi 5, sin PCA9685."""
+    global _servos
+    if _servos is None:
+        from gpiozero import Servo
+        # Numeración BCM: GPIO18 y GPIO19. Pulsos iniciales conservadores.
+        _servos = [
+            Servo(18, min_pulse_width=0.0010, max_pulse_width=0.0020,
+                  frame_width=0.020, initial_value=None),
+            Servo(19, min_pulse_width=0.0010, max_pulse_width=0.0020,
+                  frame_width=0.020, initial_value=None),
+        ]
+    return _servos
 
 
 def _escribir_servos(angulo):
-    """Envía el mismo ángulo a los MG995 conectados a los canales 0 y 1."""
+    """Envía la misma posición a ambos MG995 (GPIO18 y GPIO19)."""
     with _servo_lock:
-        pca = _obtener_pca()
-        # Rango conservador inicial para MG995: 600–2400 us a 50 Hz.
-        pulso_us = 600 + (angulo / 180.0) * 1800
-        duty = int(pulso_us * 65535 / 20000)
-        pca.channels[0].duty_cycle = duty
-        pca.channels[1].duty_cycle = duty
+        servos = _obtener_servos()
+        valor = max(-1.0, min(1.0, (angulo / 90.0) - 1.0))
+        for servo in servos:
+            servo.value = valor
 
 
 def _bucle_movimiento():
@@ -113,13 +113,13 @@ def registrar_rutas(app):
             with _motion_lock:
                 _motion["running"] = False
             return jsonify(ok=False, mensaje=(
-                "Faltan las librerías PCA9685. Instala adafruit-blinka y "
-                "adafruit-circuitpython-pca9685 en el entorno Python del proyecto."
+                "Falta gpiozero o el controlador GPIO. En la Raspberry instalaremos las dependencias "
+                "y configuraremos GPIO18 y GPIO19 antes de probar los servos."
             )), 503
         except Exception as exc:
             with _motion_lock:
                 _motion["running"] = False
-            return jsonify(ok=False, mensaje=f"No se pudo iniciar el PCA9685: {exc}"), 503
+            return jsonify(ok=False, mensaje=f"No se pudo inicializar el control GPIO: {exc}"), 503
 
     @app.post("/api/servos/detener")
     def api_detener_servos():
