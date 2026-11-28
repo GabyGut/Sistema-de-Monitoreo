@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Servomotores | Sistema de Monitoreo</title>
+<link rel="stylesheet" href="/static/css/estilos.css"></head>
+<body><div class="wrap">
+<header>
+  <h1><span class="marca" aria-hidden="true"></span>Control de servomotores<small>Sistema de monitoreo de línea de embotellado</small></h1>
+  <div class="hright">
+    <div class="menu-wrap">
+      <button class="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menuPanel"><span></span><span></span><span></span></button>
+      <nav class="menu-panel" id="menuPanel" hidden>
+        <a href="/">Monitor de línea</a><a href="/servos" aria-current="page">Servomotores</a><a href="/wifi">Configurar Wi-Fi</a><a href="/logout">Cerrar sesión</a>
+      </nav>
+    </div>
+  </div>
+</header>
+
+<section class="card control-intro">
+  <h2>Panel de movimiento</h2>
+  <p>Selecciona el ángulo de cada servomotor y pulsa <b>Aplicar posición</b>.</p>
+  <div class="servo-grid">
+    <article class="servo-card">
+      <div class="servo-heading"><h3>Servomotor 1</h3><span id="estado1" class="tag warn">En espera</span></div>
+      <div class="angulo"><output id="valor1">90°</output></div>
+      <input id="servo1" class="range-control" type="range" min="0" max="180" value="90" step="1" aria-label="Ángulo del servomotor 1">
+      <div class="range-labels"><span>0°</span><span>90°</span><span>180°</span></div>
+      <button class="btn" type="button" onclick="aplicarServo(1)">Aplicar posición</button>
+    </article>
+    <article class="servo-card">
+      <div class="servo-heading"><h3>Servomotor 2</h3><span id="estado2" class="tag warn">En espera</span></div>
+      <div class="angulo"><output id="valor2">90°</output></div>
+      <input id="servo2" class="range-control" type="range" min="0" max="180" value="90" step="1" aria-label="Ángulo del servomotor 2">
+      <div class="range-labels"><span>0°</span><span>90°</span><span>180°</span></div>
+      <button class="btn" type="button" onclick="aplicarServo(2)">Aplicar posición</button>
+    </article>
+  </div>
+  <p id="servoMensaje" class="feedback" role="status">Esperando una orden.</p>
+</section>
+
+<section class="card safety-note">
+  <h2>Conexión del hardware</h2>
+  <p>Este panel está preparado para dos MG995 mediante un controlador PCA9685: servo 1 en el canal 0 y servo 2 en el canal 1.</p>
+  <p><b>Importante:</b> alimenta los MG995 con una fuente externa adecuada; no los alimentes desde los pines 5 V de la Raspberry Pi. Une GND de la fuente, PCA9685 y Raspberry Pi. La comunicación I²C usa SDA (GPIO 2) y SCL (GPIO 3).</p>
+  <p>Si el controlador no está conectado o faltan sus librerías, el panel mostrará el error sin mover los motores.</p>
+</section>
+</div>
+<script src="/static/js/menu.js"></script>
+<script>
+for (const n of [1,2]) {
+  const slider=document.getElementById('servo'+n);
+  slider.addEventListener('input',()=>document.getElementById('valor'+n).textContent=slider.value+'°');
+}
+async function aplicarServo(n){
+  const angulo=Number(document.getElementById('servo'+n).value);
+  const estado=document.getElementById('estado'+n), mensaje=document.getElementById('servoMensaje');
+  estado.textContent='Enviando…'; estado.className='tag warn'; mensaje.textContent='Enviando orden al servomotor…';
+  try{
+    const r=await fetch('/api/servos/mover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({servo:n,angulo})});
+    const d=await r.json();
+    if(!r.ok||!d.ok) throw new Error(d.mensaje||'No se pudo mover el servomotor.');
+    estado.textContent=angulo+'°'; estado.className='tag ok'; mensaje.textContent=d.mensaje;
+  }catch(e){estado.textContent='Error';estado.className='tag bad';mensaje.textContent=e.message;}
+}
+</script></body></html>
