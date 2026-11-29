@@ -20,3 +20,6 @@ dataset_yolo/labels/**/*.txt
 # Temporales
 .DS_Store
 Thumbs.db
+
+# Base de datos local con historial del sensor DS18B20
+datos/temperaturas.db*
