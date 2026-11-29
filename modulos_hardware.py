@@ -16,6 +16,32 @@ _motion = {
 }
 _motion_thread = None
 
+def _iniciar_registro_temperatura(app):
+    """Registra una lectura del DS18B20 cada minuto, aunque nadie abra la pagina."""
+    if app.extensions.get("simel_registro_temperatura_iniciado"):
+        return
+
+    app.extensions["simel_registro_temperatura_iniciado"] = True
+
+    def registrar_periodicamente():
+        from sensor_temperatura import guardar_lectura, leer_temperatura
+
+        while True:
+            try:
+                temperatura = leer_temperatura()
+                guardar_lectura(temperatura)
+            except Exception:
+                app.logger.exception("No se pudo guardar la lectura del DS18B20.")
+            time.sleep(60)
+
+    hilo = threading.Thread(
+        target=registrar_periodicamente,
+        daemon=True,
+        name="registro-temperatura",
+    )
+    hilo.start()
+
+
 
 def _obtener_servos():
     """Inicializa dos MG995 en GPIO18 y GPIO19."""
@@ -132,6 +158,26 @@ def registrar_rutas(app):
                 temperatura=None,
                 error=str(exc)
             ), 503
+
+    @app.get("/api/sensor/temperatura/historial")
+    def api_historial_temperatura():
+        try:
+            from sensor_temperatura import (
+                obtener_historial,
+                obtener_promedios_por_hora,
+            )
+            historial = obtener_historial(horas=24)
+            promedios = obtener_promedios_por_hora(horas=24)
+            return jsonify(
+                ok=True,
+                historial=historial,
+                promedios=promedios,
+                total=len(historial),
+                periodo_horas=24,
+            )
+        except Exception as exc:
+            app.logger.exception("No se pudo consultar el historial de temperatura.")
+            return jsonify(ok=False, error=str(exc)), 500
 
     @app.get("/servos")
     def pagina_servos():
@@ -402,6 +448,8 @@ def registrar_rutas(app):
                 ok=False,
                 mensaje="La conexión tardó demasiado. Comprueba la contraseña y vuelve a intentarlo.",
             ), 504
+
+    _iniciar_registro_temperatura(app)
 
 
 def _nmcli(argumentos, timeout=20):
