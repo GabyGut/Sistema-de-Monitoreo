@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Sensor de temperatura | SIMEL</title>
+<link rel="stylesheet" href="/static/css/estilos.css">
+<style>
+.temp-layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,2fr);gap:16px}
+.temp-value{font:600 clamp(48px,8vw,76px)/1 var(--num);color:var(--acc);font-variant-numeric:tabular-nums;margin:18px 0}
+.temp-unit{font-size:25px;color:var(--mut)}
+.temp-status{display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border-radius:20px;background:var(--panel2);font-size:13px}
+.temp-dot{width:9px;height:9px;border-radius:50%;background:var(--warn)}
+.temp-status.online .temp-dot{background:var(--ok)}
+.temp-status.offline .temp-dot{background:var(--bad)}
+.temp-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:20px}
+.temp-meta div{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:13px}
+.temp-meta small{display:block;color:var(--mut);font-size:12px;margin-bottom:6px}
+.temp-meta b{font:600 23px var(--num);font-variant-numeric:tabular-nums}
+.temp-chart{width:100%;height:260px;display:block}
+.temp-note{color:var(--mut);font-size:13px;margin-top:12px}
+@media(max-width:760px){.temp-layout{grid-template-columns:1fr}}
+</style></head>
+<body><div class="wrap">
+<header>
+<h1><span class="marca" aria-hidden="true"></span>Sensor de temperatura<small>Monitoreo del proceso · DS18B20</small></h1>
+<div class="hright">
+<div class="menu-wrap">
+<button class="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menuPanel"><span></span><span></span><span></span></button>
+<nav class="menu-panel" id="menuPanel" hidden>
+<a href="/">Monitor de línea</a><a href="/servos">Servomotores</a><a href="/wifi">Configurar Wi-Fi</a><a href="/temperatura" aria-current="page">Sensor de temperatura</a><a href="/logout">Cerrar sesión</a>
+</nav></div></div></header>
+<section class="temp-layout">
+<article class="card">
+<h2>Lectura actual <span>DS18B20</span></h2>
+<div id="estado" class="temp-status"><i class="temp-dot"></i><span>Conectando...</span></div>
+<div class="temp-value"><span id="valor">--.--</span> <span class="temp-unit">°C</span></div>
+<p class="temp-note" id="actualizacion">Esperando la primera lectura del sensor.</p>
+<div class="temp-meta"><div><small>Mínima de la sesión</small><b id="minima">--.-- °C</b></div><div><small>Máxima de la sesión</small><b id="maxima">--.-- °C</b></div></div>
+</article>
+<article class="card">
+<h2>Historial reciente <span>Últimas 60 lecturas</span></h2>
+<canvas id="grafica" class="temp-chart" aria-label="Gráfica de temperatura reciente"></canvas>
+<p class="temp-note">La gráfica muestra las lecturas recibidas mientras esta página permanece abierta.</p>
+</article></section></div>
+<script src="/static/js/menu.js"></script>
+<script>
+const valor=document.getElementById('valor'), estado=document.getElementById('estado');
+const actualizacion=document.getElementById('actualizacion'), minima=document.getElementById('minima');
+const maxima=document.getElementById('maxima'), canvas=document.getElementById('grafica');
+const ctx=canvas.getContext('2d'), historial=[];
+function dibujarGrafica(){
+ const dpr=window.devicePixelRatio||1, ancho=canvas.clientWidth||600, alto=canvas.clientHeight||260;
+ canvas.width=ancho*dpr;canvas.height=alto*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,ancho,alto);
+ const color=getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()||'#4FC3CF';
+ const muted=getComputedStyle(document.documentElement).getPropertyValue('--mut').trim()||'#8FADA7';
+ ctx.font='12px Segoe UI,sans-serif';ctx.fillStyle=muted;
+ if(!historial.length){ctx.fillText('Sin lecturas todavía',12,24);return;}
+ const min=Math.min(...historial)-1,max=Math.max(...historial)+1,rango=Math.max(max-min,1);
+ const izq=45,der=12,arriba=15,abajo=25,w=ancho-izq-der,h=alto-arriba-abajo;
+ for(let i=0;i<4;i++){const y=arriba+h*i/3;ctx.strokeStyle='rgba(143,173,167,.18)';ctx.beginPath();ctx.moveTo(izq,y);ctx.lineTo(ancho-der,y);ctx.stroke();ctx.fillStyle=muted;ctx.fillText((max-rango*i/3).toFixed(1)+'°',2,y+4);}
+ ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.beginPath();
+ historial.forEach((t,i)=>{const x=izq+(historial.length===1?w/2:i/(historial.length-1)*w),y=arriba+(max-t)/rango*h;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+ ctx.stroke();
+}
+async function actualizar(){
+ try{
+  const r=await fetch('/api/sensor/temperatura',{cache:'no-store'}),d=await r.json();
+  if(!r.ok||!d.ok)throw new Error(d.error||'No se pudo leer el sensor.');
+  const t=Number(d.temperatura);if(!Number.isFinite(t))throw new Error('Lectura inválida.');
+  valor.textContent=t.toFixed(2);estado.className='temp-status online';estado.querySelector('span').textContent='Sensor conectado';
+  actualizacion.textContent='Última lectura: '+new Date(d.timestamp).toLocaleTimeString();
+  historial.push(t);if(historial.length>60)historial.shift();
+  minima.textContent=Math.min(...historial).toFixed(2)+' °C';maxima.textContent=Math.max(...historial).toFixed(2)+' °C';dibujarGrafica();
+ }catch(e){estado.className='temp-status offline';estado.querySelector('span').textContent='Sin conexión';actualizacion.textContent=e.message;valor.textContent='--.--';}
+}
+actualizar();setInterval(actualizar,2000);window.addEventListener('resize',dibujarGrafica);
+</script></body></html>
