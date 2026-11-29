@@ -108,6 +108,30 @@ def _bucle_movimiento():
 
 
 def registrar_rutas(app):
+    @app.get("/temperatura")
+    def pagina_temperatura():
+        return render_template("temperatura.html")
+
+    @app.get("/api/sensor/temperatura")
+    def api_sensor_temperatura():
+        from datetime import datetime
+        try:
+            from sensor_temperatura import leer_temperatura
+            temperatura = leer_temperatura()
+            return jsonify(
+                ok=True,
+                sensor="DS18B20",
+                temperatura=temperatura,
+                unidad="°C",
+                timestamp=datetime.now().astimezone().isoformat()
+            )
+        except Exception as exc:
+            return jsonify(
+                ok=False,
+                sensor="DS18B20",
+                temperatura=None,
+                error=str(exc)
+            ), 503
 
     @app.get("/servos")
     def pagina_servos():
