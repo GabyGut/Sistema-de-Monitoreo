@@ -11,10 +11,8 @@ _motion_lock = threading.Lock()
 _motion = {
     "running": False,
     "speed": 5,
-    "angle": 90,
     "direction": 1,
 }
-_motion_thread = None
 
 def _iniciar_registro_temperatura(app):
     """Registra una lectura del DS18B20 cada minuto, aunque nadie abra la pagina."""
@@ -70,9 +68,12 @@ def _obtener_servos():
     return _servos
 
 
-def _escribir_servos(angulo):
-    """Envía la misma posición a ambos servos."""
-    valor = max(-1.0, min(1.0, (angulo / 90.0) - 1.0))
+def _escribir_servos(velocidad, direccion):
+    """Ordena giro continuo a ambos servos: signo = sentido, magnitud = velocidad."""
+    # Los servos de rotación continua interpretan el pulso central como detenido.
+    # Se usa un mínimo del 10 % para vencer la zona muerta habitual del motor.
+    magnitud = 0.10 + ((velocidad - 1) / 9.0) * 0.90
+    valor = max(-1.0, min(1.0, magnitud * direccion))
 
     with _servo_lock:
         for servo in _obtener_servos():
@@ -80,57 +81,11 @@ def _escribir_servos(angulo):
 
 
 def _liberar_servos():
-    """Deja de enviar PWM a ambos servos."""
+    """Envía la señal neutra (parada) sin dejar los servos sin control PWM."""
     with _servo_lock:
         if _servos is not None:
             for servo in _servos:
-                servo.value = None
-
-
-def _bucle_movimiento():
-    """Mueve en una sola dirección y se detiene al llegar al límite."""
-    try:
-        while True:
-            with _motion_lock:
-                if not _motion["running"]:
-                    break
-
-                angulo = _motion["angle"]
-                velocidad = _motion["speed"]
-                direccion = _motion["direction"]
-
-            _escribir_servos(angulo)
-
-            # Al llegar al extremo, detenerse. Nunca invertir automáticamente.
-            if (direccion == 1 and angulo >= 180) or (
-                direccion == -1 and angulo <= 0
-            ):
-                with _motion_lock:
-                    _motion["running"] = False
-                break
-
-            pausa = 0.16 - ((velocidad - 1) * (0.14 / 9))
-
-            with _motion_lock:
-                if not _motion["running"]:
-                    break
-                _motion["angle"] += direccion
-
-            time.sleep(pausa)
-
-    except Exception:
-        with _motion_lock:
-            _motion["running"] = False
-
-    finally:
-        # También se libera PWM al detener manualmente o llegar al límite.
-        try:
-            _liberar_servos()
-        except Exception:
-            pass
-
-        with _motion_lock:
-            _motion["running"] = False
+                servo.value = 0.0
 
 
 def registrar_rutas(app):
@@ -190,8 +145,6 @@ def registrar_rutas(app):
 
     @app.post("/api/servos/iniciar")
     def api_iniciar_servos():
-        global _motion_thread
-
         datos = request.get_json(silent=True) or {}
 
         try:
@@ -210,7 +163,6 @@ def registrar_rutas(app):
 
         direccion_texto = str(datos.get("direccion", "derecha")).lower()
         direcciones = {"derecha": 1, "izquierda": -1}
-
         if direccion_texto not in direcciones:
             return jsonify(
                 ok=False,
@@ -218,41 +170,22 @@ def registrar_rutas(app):
             ), 400
 
         direccion = direcciones[direccion_texto]
+        sentido = "derecha" if direccion == 1 else "izquierda"
 
         try:
+            # El proceso Flask mantiene el PWM: cerrar el navegador no lo detiene.
             with _motion_lock:
-                _motion["speed"] = velocidad
-
-                # Si ya está moviéndose, solo actualizar velocidad.
-                if _motion["running"]:
-                    return jsonify(
-                        ok=True,
-                        running=True,
-                        speed=velocidad,
-                        direction=_motion["direction"],
-                        mensaje=f"Velocidad actualizada a {velocidad}/10.",
-                    )
-
+                _escribir_servos(velocidad, direccion)
                 _motion["running"] = True
-                _motion["angle"] = 90
+                _motion["speed"] = velocidad
                 _motion["direction"] = direccion
 
-                _escribir_servos(90)
-
-                _motion_thread = threading.Thread(
-                    target=_bucle_movimiento,
-                    daemon=True,
-                    name="mg995-motion",
-                )
-                _motion_thread.start()
-
-            sentido = "derecha" if direccion == 1 else "izquierda"
             return jsonify(
                 ok=True,
                 running=True,
                 speed=velocidad,
                 direction=direccion,
-                mensaje=f"Movimiento iniciado hacia la {sentido}.",
+                mensaje=f"Giro continuo iniciado hacia la {sentido}. Pulsa Detener para pararlo.",
             )
 
         except ImportError:
@@ -274,6 +207,7 @@ def registrar_rutas(app):
                 _liberar_servos()
             except Exception:
                 pass
+            app.logger.exception("No se pudo iniciar el giro continuo de los MG995.")
             return jsonify(
                 ok=False,
                 mensaje=f"No se pudo inicializar el control GPIO: {exc}",
@@ -281,36 +215,23 @@ def registrar_rutas(app):
 
     @app.post("/api/servos/detener")
     def api_detener_servos():
-        global _motion_thread
-
-        with _motion_lock:
-            _motion["running"] = False
-            hilo = _motion_thread
-
-        if hilo and hilo.is_alive():
-            hilo.join(timeout=2)
-
-        if hilo and hilo.is_alive():
-            return jsonify(
-                ok=False,
-                running=False,
-                mensaje="El movimiento no terminó a tiempo. Intenta detener nuevamente.",
-            ), 503
-
         try:
-            _liberar_servos()
+            with _motion_lock:
+                _liberar_servos()
+                _motion["running"] = False
+
+            return jsonify(
+                ok=True,
+                running=False,
+                mensaje="Banda detenida. Se envió la señal neutra a ambos servos.",
+            )
         except Exception as exc:
+            app.logger.exception("No se pudieron detener los MG995.")
             return jsonify(
                 ok=False,
                 running=False,
-                mensaje=f"Error al liberar los servos: {exc}",
+                mensaje=f"Error al detener los servos: {exc}",
             ), 500
-
-        return jsonify(
-            ok=True,
-            running=False,
-            mensaje="Servos detenidos. Señales PWM liberadas.",
-        )
 
     @app.get("/wifi")
     def pagina_wifi():
