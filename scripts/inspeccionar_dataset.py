@@ -1,6 +1,7 @@
 
 from pathlib import Path
 import yaml
+import math
 
 # ==========================================
 # CONFIGURACIÓN DEL PROYECTO
@@ -10,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 DATASET = ROOT / "dataset"
 
+ORIGINALES = DATASET / "originales"
 CLASIFICACION = DATASET / "clasificacion"
 DETECCION = DATASET / "deteccion"
 
@@ -18,11 +20,25 @@ EXTENSIONES = {
     ".bmp", ".webp"
 }
 
+# Siete categorías para clasificación
 CATEGORIAS = [
     "buenas",
     "deformada",
     "etiqueta_mala",
-    "rechazadas"
+    "nivel_alto",
+    "nivel_bajo",
+    "tapa_faltante",
+    "tapa_mal_colocada"
+]
+
+# Seis clases para detección
+CLASES_DETECCION = [
+    "deformada",
+    "etiqueta_mala",
+    "nivel_alto",
+    "nivel_bajo",
+    "tapa_faltante",
+    "tapa_mal_colocada"
 ]
 
 DIVISIONES = ["train", "val", "test"]
@@ -43,10 +59,45 @@ def obtener_imagenes(carpeta):
         return []
 
     return [
-        archivo for archivo in carpeta.iterdir()
+        archivo for archivo in carpeta.rglob("*")
         if archivo.is_file()
         and archivo.suffix.lower() in EXTENSIONES
     ]
+
+
+# ==========================================
+# INSPECCIONAR FOTOGRAFÍAS ORIGINALES
+# ==========================================
+
+def inspeccionar_originales():
+
+    mostrar("INSPECCIÓN DE FOTOGRAFÍAS ORIGINALES")
+
+    total = 0
+    errores = 0
+
+    for categoria in CATEGORIAS:
+
+        carpeta = ORIGINALES / categoria
+
+        if not carpeta.exists():
+            print(f"[ERROR] No existe la carpeta: {categoria}")
+            errores += 1
+            continue
+
+        imagenes = obtener_imagenes(carpeta)
+        cantidad = len(imagenes)
+
+        total += cantidad
+
+        print(f"[OK] {categoria}: {cantidad} fotografías")
+
+        if cantidad == 0:
+            print("     [AVISO] No hay fotografías en esta categoría")
+
+    print(f"\nTotal de fotografías originales: {total}")
+
+    return errores
 
 
 # ==========================================
@@ -68,16 +119,15 @@ def inspeccionar_clasificacion():
             carpeta = CLASIFICACION / division / categoria
 
             if not carpeta.exists():
-                print(f"[ERROR] No existe: {carpeta}")
-                errores += 1
+                print(
+                    f"[AVISO] Todavía no existe la carpeta: "
+                    f"{division}/{categoria}"
+                )
                 continue
 
             imagenes = obtener_imagenes(carpeta)
 
-            print(
-                f"[OK] {categoria}: "
-                f"{len(imagenes)} imágenes"
-            )
+            print(f"[OK] {categoria}: {len(imagenes)} imágenes")
 
             if len(imagenes) == 0:
                 print("     [AVISO] Carpeta vacía")
@@ -105,14 +155,14 @@ def inspeccionar_deteccion():
             DETECCION / "labels" / division
         )
 
+        print(f"\nConjunto: {division}")
+
         if not carpeta_imagenes.exists():
-            print(f"[ERROR] Falta: {carpeta_imagenes}")
-            errores += 1
+            print(f"[AVISO] Falta: {carpeta_imagenes}")
             continue
 
         if not carpeta_etiquetas.exists():
-            print(f"[ERROR] Falta: {carpeta_etiquetas}")
-            errores += 1
+            print(f"[AVISO] Falta: {carpeta_etiquetas}")
             continue
 
         imagenes = obtener_imagenes(carpeta_imagenes)
@@ -127,11 +177,10 @@ def inspeccionar_deteccion():
             etiqueta.stem for etiqueta in etiquetas
         }
 
-        print(f"\nConjunto: {division}")
         print(f"Imágenes: {len(imagenes)}")
         print(f"Etiquetas: {len(etiquetas)}")
 
-        # Buscar imágenes sin etiqueta
+        # Buscar imágenes sin archivo de etiqueta
 
         faltantes = nombres_imagenes - nombres_etiquetas
 
@@ -161,8 +210,8 @@ def inspeccionar_yaml():
     archivo_yaml = DETECCION / "data.yaml"
 
     if not archivo_yaml.exists():
-        print("[ERROR] No existe data.yaml")
-        return 1
+        print("[AVISO] Todavía no existe data.yaml")
+        return 0
 
     try:
         with open(archivo_yaml, "r", encoding="utf-8") as archivo:
@@ -178,30 +227,26 @@ def inspeccionar_yaml():
         nombres = configuracion["names"]
 
         if isinstance(nombres, dict):
-            clases = list(nombres.values())
+            claves = sorted(nombres.keys(), key=lambda x: int(x))
+            clases = [nombres[clave] for clave in claves]
         else:
             clases = nombres
-
-        print("[OK] Archivo YAML leído")
-        print(f"Clases detectables: {clases}")
 
         if not isinstance(clases, list) or not clases:
             print("[ERROR] Las clases no tienen un formato válido")
             return 1
 
-        # Revisar rutas de imágenes
-
-        for division in DIVISIONES:
-
-            ruta = DETECCION / "images" / division
-
-            if not ruta.exists():
-                print(f"[ERROR] No existe la ruta: {ruta}")
-                return 1
-
-        # Revisar las etiquetas
+        print("[OK] Archivo YAML leído")
+        print(f"Clases detectables: {clases}")
 
         errores = 0
+
+        if clases != CLASES_DETECCION:
+            print("[AVISO] Las clases del YAML no coinciden con las")
+            print("        seis clases de detección definidas para el proyecto.")
+            print(f"        Clases esperadas: {CLASES_DETECCION}")
+
+        # Revisar las etiquetas existentes
 
         for division in DIVISIONES:
 
@@ -239,6 +284,14 @@ def inspeccionar_yaml():
                                     "Identificador de clase inválido"
                                 )
 
+                            if not all(
+                                math.isfinite(valor)
+                                for valor in coordenadas
+                            ):
+                                raise ValueError(
+                                    "Hay valores no numéricos válidos"
+                                )
+
                             x, y, ancho, alto = coordenadas
 
                             if not all(
@@ -254,7 +307,17 @@ def inspeccionar_yaml():
                                     "Ancho o alto inválido"
                                 )
 
-                        except ValueError as error:
+                            if (
+                                x - ancho / 2 < 0
+                                or x + ancho / 2 > 1
+                                or y - alto / 2 < 0
+                                or y + alto / 2 > 1
+                            ):
+                                raise ValueError(
+                                    "La caja sale de los límites de la imagen"
+                                )
+
+                        except (ValueError, TypeError) as error:
                             print(
                                 f"[ERROR] {archivo.name}, "
                                 f"línea {numero}: {error}"
@@ -282,6 +345,7 @@ def main():
 
     errores = 0
 
+    errores += inspeccionar_originales()
     errores += inspeccionar_clasificacion()
     errores += inspeccionar_deteccion()
     errores += inspeccionar_yaml()

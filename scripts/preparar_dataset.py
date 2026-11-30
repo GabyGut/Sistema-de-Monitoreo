@@ -16,7 +16,10 @@ CATEGORIAS = [
     "buenas",
     "deformada",
     "etiqueta_mala",
-    "rechazadas"
+    "nivel_alto",
+    "nivel_bajo",
+    "tapa_faltante",
+    "tapa_mal_colocada"
 ]
 
 EXTENSIONES = {
@@ -32,6 +35,8 @@ PORCENTAJES = {
 
 SEMILLA = 42
 
+TOTAL_ESPERADO = 189
+
 
 # ==========================================
 # DISTRIBUIR IMÁGENES
@@ -46,7 +51,6 @@ def distribuir_imagenes(imagenes):
         for nombre, porcentaje in PORCENTAJES.items()
     }
 
-    # Distribuir los elementos restantes
     restantes = total - sum(cantidades.values())
 
     orden = sorted(
@@ -71,44 +75,32 @@ def distribuir_imagenes(imagenes):
 def preparar_dataset():
 
     print("\nSISTEMA DE MONITOREO")
-    print("PREPARACIÓN DEL DATASET YOLO")
+    print("PREPARACIÓN DEL DATASET DE CLASIFICACIÓN")
 
+    # --------------------------------------
     # Verificar carpeta original
+    # --------------------------------------
+
     if not ORIGINALES.exists():
         print("\n[ERROR] No existe la carpeta originales.")
         return
 
-    # Evitar sobrescribir resultados anteriores
-    for division in PORCENTAJES:
+    # --------------------------------------
+    # Verificar categorías y fotografías
+    # --------------------------------------
 
-        carpeta = DESTINO / division
+    imagenes_por_categoria = {}
+    total_originales = 0
 
-        if carpeta.exists():
+    print("\nINSPECCIÓN PREVIA")
 
-            archivos = list(carpeta.rglob("*"))
-
-            if any(archivo.is_file() for archivo in archivos):
-                print(
-                    "\n[ERROR] El destino ya contiene archivos."
-                )
-                print("No se modificó ningún archivo.")
-                print("Revisa o limpia el dataset antes de continuar.")
-                return
-
-    random.seed(SEMILLA)
-
-    total_general = 0
-
-    # Procesar cada categoría
     for categoria in CATEGORIAS:
-
-        print(f"\nCategoría: {categoria}")
 
         origen = ORIGINALES / categoria
 
         if not origen.exists():
-            print("[AVISO] No existe esta carpeta.")
-            continue
+            print(f"[ERROR] No existe la categoría: {categoria}")
+            return
 
         imagenes = [
             archivo for archivo in origen.iterdir()
@@ -117,18 +109,69 @@ def preparar_dataset():
         ]
 
         if not imagenes:
-            print("[AVISO] No hay imágenes disponibles.")
-            continue
+            print(f"[ERROR] La categoría {categoria} está vacía.")
+            return
 
-        # Mezclar imágenes aleatoriamente
-        random.shuffle(imagenes)
+        imagenes_por_categoria[categoria] = imagenes
+        total_originales += len(imagenes)
 
-        # Calcular cantidades
+        print(f"[OK] {categoria}: {len(imagenes)} imágenes")
+
+    print(f"\nTotal encontrado: {total_originales}")
+
+    if total_originales != TOTAL_ESPERADO:
+        print(
+            f"[ERROR] Se esperaban {TOTAL_ESPERADO} fotografías."
+        )
+        print("No se realizó ninguna copia.")
+        return
+
+    # --------------------------------------
+    # Evitar sobrescribir archivos
+    # --------------------------------------
+
+    for division in PORCENTAJES:
+
+        carpeta = DESTINO / division
+
+        if carpeta.exists():
+
+            archivos = [
+                archivo for archivo in carpeta.rglob("*")
+                if archivo.is_file()
+            ]
+
+            if archivos:
+                print("\n[ERROR] El destino ya contiene archivos.")
+                print("No se modificó ningún archivo.")
+                print("Revisa el contenido de:")
+                print(DESTINO)
+                return
+
+    # --------------------------------------
+    # Distribuir y copiar imágenes
+    # --------------------------------------
+
+    generador = random.Random(SEMILLA)
+
+    total_general = 0
+
+    print("\n" + "=" * 45)
+    print("DISTRIBUCIÓN DE FOTOGRAFÍAS")
+    print("=" * 45)
+
+    for categoria in CATEGORIAS:
+
+        print(f"\nCategoría: {categoria}")
+
+        imagenes = imagenes_por_categoria[categoria].copy()
+
+        generador.shuffle(imagenes)
+
         cantidades = distribuir_imagenes(imagenes)
 
         inicio = 0
 
-        # Copiar imágenes a cada conjunto
         for division, cantidad in cantidades.items():
 
             seleccion = imagenes[
@@ -151,11 +194,13 @@ def preparar_dataset():
                     destino / imagen.name
                 )
 
-            print(
-                f"  {division}: {len(seleccion)} imágenes"
-            )
+            print(f"  {division}: {len(seleccion)} imágenes")
 
         total_general += len(imagenes)
+
+    # --------------------------------------
+    # RESUMEN FINAL
+    # --------------------------------------
 
     print("\n" + "=" * 45)
     print("RESUMEN DE PREPARACIÓN")
@@ -179,8 +224,9 @@ def preparar_dataset():
 
         print(f"{division}: {cantidad} imágenes")
 
-    print("\nPreparación finalizada.")
-    print("Las imágenes originales permanecen intactas.")
+    print("\n[OK] Preparación finalizada.")
+    print("[OK] Las imágenes originales permanecen intactas.")
+    print("[OK] No se entrenó ningún modelo.")
 
 
 # ==========================================
