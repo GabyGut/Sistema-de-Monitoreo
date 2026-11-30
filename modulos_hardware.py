@@ -9,27 +9,11 @@ _servos = None
 _servo_lock = threading.Lock()
 _motion_lock = threading.Lock()
 
-# Calibración del punto de parada de cada MG995 de rotación continua.
-# Ajusta cada valor por separado si el servo se mueve al pulsar Detener.
-# Rango permitido por gpiozero: -1.0 a 1.0.
-# Empieza en 0.0; prueba cambios pequeños de 0.01 en 0.01.
-SERVO_NEUTRAL_GPIO18 = -0.1
-SERVO_NEUTRAL_GPIO19 = -0.1
-
 _motion = {
     "running": False,
     "speed": 5,
     "direction": 1,
 }
-
-
-def _neutrales_servos():
-    """Devuelve el punto neutro configurado para GPIO18 y GPIO19."""
-    return (SERVO_NEUTRAL_GPIO18, SERVO_NEUTRAL_GPIO19)
-
-
-def _limitar_valor_servo(valor):
-    return max(-1.0, min(1.0, valor))
 
 
 def _iniciar_registro_temperatura(app):
@@ -86,24 +70,21 @@ def _obtener_servos():
 
 
 def _escribir_servos(velocidad, direccion):
-    """Ordena giro continuo a ambos servos usando su neutro calibrado."""
-    # Los servos de rotación continua interpretan el pulso central como detenido.
+    """Ordena giro continuo a ambos servos."""
     # Se usa un mínimo del 10 % para vencer la zona muerta habitual del motor.
     magnitud = 0.10 + ((velocidad - 1) / 9.0) * 0.90
-    neutrales = _neutrales_servos()
 
     with _servo_lock:
-        for servo, neutro in zip(_obtener_servos(), neutrales):
-            valor = _limitar_valor_servo(neutro + magnitud * direccion)
-            servo.value = valor
+        for servo in _obtener_servos():
+            servo.value = magnitud * direccion
 
 
 def _liberar_servos():
-    """Envía a cada servo su punto neutro calibrado y mantiene el PWM activo."""
+    """Deja de enviar pulsos PWM a ambos servos, sin cortar su alimentación."""
     with _servo_lock:
         if _servos is not None:
-            for servo, neutro in zip(_servos, _neutrales_servos()):
-                servo.value = _limitar_valor_servo(neutro)
+            for servo in _servos:
+                servo.value = None
 
 
 def registrar_rutas(app):
@@ -241,7 +222,7 @@ def registrar_rutas(app):
             return jsonify(
                 ok=True,
                 running=False,
-                mensaje="Banda detenida. Se envió el punto neutro calibrado a ambos servos.",
+                mensaje="Se detuvo la señal PWM de ambos servos. La alimentación permanece conectada.",
             )
         except Exception as exc:
             app.logger.exception("No se pudieron detener los MG995.")
