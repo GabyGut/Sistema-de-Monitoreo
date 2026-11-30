@@ -47,7 +47,7 @@
           <option value="derecha">→ Hacia la derecha</option>
           <option value="izquierda">← Hacia la izquierda</option>
         </select>
-        <small>El movimiento avanza en la dirección elegida y se detiene al llegar al extremo. No cambia de sentido automáticamente.</small>
+        <small>El giro continúa en la dirección elegida hasta que pulses Detener. Puedes cerrar esta página y seguirá funcionando mientras la Raspberry permanezca encendida y el servicio esté activo.</small>
       </div>
 
       <div class="servo-speed">
@@ -61,11 +61,11 @@
         <button class="btn stop" id="detener" type="button" disabled><span aria-hidden="true">■</span> Detener</button>
       </div>
 
-      <p id="servoMensaje" class="feedback" role="status" aria-live="polite">Selecciona una dirección y comienza el movimiento.</p>
+      <p id="servoMensaje" class="feedback" role="status" aria-live="polite">Selecciona el sentido y la velocidad. El giro se mantendrá hasta pulsar Detener.</p>
 
       <div class="servo-readouts">
-        <div><span>Posición servo 1</span><strong id="angulo1">90°</strong></div>
-        <div><span>Posición servo 2</span><strong id="angulo2">90°</strong></div>
+        <div><span>Modo</span><strong>Giro continuo</strong></div>
+        <div><span>Control</span><strong>Manual</strong></div>
       </div>
     </section>
 
@@ -73,10 +73,10 @@
       <div class="info-icon" aria-hidden="true">i</div>
       <div>
         <h3>Configuración de hardware prevista</h3>
-        <p>El control utiliza GPIO18 para el primer MG995 y GPIO19 para el segundo. Ambos reciben la misma posición.</p>
-        <p>Los MG995 son servos de posición. La velocidad regula la rapidez del desplazamiento angular; no representa RPM ni giro continuo de 360°.</p>
+        <p>El control utiliza GPIO18 para el primer MG995 y GPIO19 para el segundo. Ambos reciben la misma señal de velocidad y dirección.</p>
+        <p>Los MG995 de rotación continua interpretan la señal central como parada y los valores a cada lado como giro en sentidos opuestos. El control mantiene la señal hasta recibir la orden Detener.</p>
         <p class="servo-warning"><strong>Alimentación:</strong> utiliza una fuente externa regulada para los servos. Une el GND de esa fuente con un GND de la Raspberry Pi. No alimentes los MG995 desde el pin 5 V de la Raspberry.</p>
-        <p>La indicación derecha/izquierda corresponde a aumentar/disminuir el ángulo. Según cómo estén montados físicamente, puede ser necesario intercambiar esos nombres.</p>
+        <p>La dirección física depende de cómo estén montados los servos y de la orientación de la banda. Comprueba el sentido sin carga antes de colocar las botellas.</p>
       </div>
     </section>
   </main>
@@ -109,7 +109,7 @@ async function llamada(url, body) {
   return d;
 }
 
-function pintar(running, angle, direction) {
+function pintar(running, direction) {
   activo = running;
   estado.innerHTML = '<span class="status-light"></span>' + (running ? 'En movimiento' : 'Detenidos');
   estado.className = 'tag ' + (running ? 'ok' : 'warn');
@@ -120,10 +120,6 @@ function pintar(running, angle, direction) {
   if (direction === 1) direccion.value = 'derecha';
   if (direction === -1) direccion.value = 'izquierda';
 
-  if (Number.isFinite(angle)) {
-    document.getElementById('angulo1').textContent = angle + '°';
-    document.getElementById('angulo2').textContent = angle + '°';
-  }
 }
 
 async function actualizarVelocidad() {
@@ -147,7 +143,7 @@ iniciar.addEventListener('click', async () => {
       velocidad: Number(velocidad.value),
       direccion: direccion.value
     });
-    pintar(true, 90, d.direction);
+    pintar(true, d.direction);
     mensaje.textContent = d.mensaje;
   } catch (e) {
     pintar(false);
@@ -175,7 +171,7 @@ async function consultarEstado() {
     const d = await r.json();
 
     if (d.ok) {
-      pintar(d.running, d.angle, d.direction);
+      pintar(d.running, d.direction);
       velocidad.value = d.speed;
       valorVelocidad.textContent = d.speed + ' / 10';
     }
