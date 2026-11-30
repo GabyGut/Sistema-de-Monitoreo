@@ -13,8 +13,8 @@ _motion_lock = threading.Lock()
 # Ajusta cada valor por separado si el servo se mueve al pulsar Detener.
 # Rango permitido por gpiozero: -1.0 a 1.0.
 # Empieza en 0.0; prueba cambios pequeños de 0.01 en 0.01.
-SERVO_NEUTRAL_GPIO18 = -0.05
-SERVO_NEUTRAL_GPIO19 = -0.05
+SERVO_NEUTRAL_GPIO18 = -0.1
+SERVO_NEUTRAL_GPIO19 = -0.1
 
 _motion = {
     "running": False,
