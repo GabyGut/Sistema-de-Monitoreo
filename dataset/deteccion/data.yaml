@@ -1,13 +1,12 @@
-
-# Ruta principal del dataset
-path: dataset/deteccion
-
-# Conjuntos de imágenes
+path: .
 train: images/train
 val: images/val
 test: images/test
-
-# Clases que YOLO debe detectar
+nc: 6
 names:
-  0: deformada
-  1: etiqueta_mala
+- deformada
+- etiqueta_mala
+- nivel_alto
+- nivel_bajo
+- tapa_faltante
+- tapa_mal_colocada

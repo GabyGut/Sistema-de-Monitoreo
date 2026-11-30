@@ -27,8 +27,34 @@ MODELO_BASE = "yolo26n-cls.pt"
 
 EPOCHS = 100
 IMG_SIZE = 224
-BATCH = 8
+BATCH = 4
 PATIENCE = 20
+WORKERS = 0
+DISPOSITIVO = "cpu"
+
+
+# ==========================================
+# VERIFICAR HARDWARE
+# ==========================================
+
+def verificar_hardware():
+
+    print("\nVERIFICACIÓN DEL HARDWARE")
+    print("-" * 45)
+
+    print(f"PyTorch: {torch.__version__}")
+    print(f"CUDA disponible: {torch.cuda.is_available()}")
+
+    if torch.cuda.is_available():
+        print("[ERROR] Este script está configurado para CPU.")
+        return False
+
+    torch.set_num_threads(4)
+
+    print(f"Hilos de CPU configurados: {torch.get_num_threads()}")
+    print("[OK] Entrenamiento configurado para CPU.")
+
+    return True
 
 
 # ==========================================
@@ -37,11 +63,18 @@ PATIENCE = 20
 
 def verificar_dataset():
 
-    print("\nVERIFICACIÓN DEL DATASET")
+    print("\n" + "=" * 50)
+    print("VERIFICACIÓN DEL DATASET DE CLASIFICACIÓN")
+    print("=" * 50)
 
     if not DATASET.exists():
         print("[ERROR] No existe el dataset.")
         return False
+
+    extensiones = {
+        ".jpg", ".jpeg", ".png",
+        ".bmp", ".webp"
+    }
 
     for division in ["train", "val", "test"]:
 
@@ -51,36 +84,36 @@ def verificar_dataset():
             print(f"[ERROR] Falta el conjunto {division}.")
             return False
 
+        total = 0
+
+        print(f"\n--- CONJUNTO: {division.upper()} ---")
+
         for categoria in CATEGORIAS:
 
             directorio = carpeta / categoria
 
             if not directorio.exists():
-                print(
-                    f"[ERROR] Falta {division}/{categoria}."
-                )
+                print(f"[ERROR] Falta {division}/{categoria}.")
                 return False
 
             imagenes = [
                 archivo for archivo in directorio.iterdir()
                 if archivo.is_file()
-                and archivo.suffix.lower() in {
-                    ".jpg", ".jpeg", ".png",
-                    ".bmp", ".webp"
-                }
+                and archivo.suffix.lower() in extensiones
             ]
 
             if not imagenes:
-                print(
-                    f"[ERROR] No hay imágenes en "
-                    f"{division}/{categoria}."
-                )
+                print(f"[ERROR] No hay imágenes en {division}/{categoria}.")
                 return False
 
-            print(
-                f"[OK] {division}/{categoria}: "
-                f"{len(imagenes)} imágenes"
-            )
+            cantidad = len(imagenes)
+            total += cantidad
+
+            print(f"[OK] {categoria}: {cantidad} imágenes")
+
+        print(f"Total de imágenes: {total}")
+
+    print("\n[OK] Dataset validado correctamente.")
 
     return True
 
@@ -89,55 +122,54 @@ def verificar_dataset():
 # ENTRENAMIENTO
 # ==========================================
 
-def entrenar():
+def entrenar(epocas, nombre):
 
-    print("\nSISTEMA DE MONITOREO")
-    print("ENTRENAMIENTO YOLO - CLASIFICACIÓN")
+    print("\n" + "=" * 50)
+    print("CONFIGURACIÓN DEL ENTRENAMIENTO")
+    print("=" * 50)
 
-    if not verificar_dataset():
-        print("\n[ERROR] Dataset no válido.")
+    if not verificar_hardware():
         return
 
-    # Detectar GPU disponible
-    if torch.cuda.is_available():
+    if not verificar_dataset():
+        print("[ERROR] Dataset no válido.")
+        return
 
-        dispositivo = 0
-
-        print("\n[OK] GPU NVIDIA detectada:")
-        print(torch.cuda.get_device_name(0))
-
-    else:
-
-        dispositivo = "cpu"
-
-        print("\n[AVISO] No se detectó CUDA.")
-        print("El entrenamiento utilizará el procesador.")
-
-    print("\nConfiguración:")
-    print(f"Modelo: {MODELO_BASE}")
-    print(f"Épocas máximas: {EPOCHS}")
-    print(f"Tamaño de imagen: {IMG_SIZE}")
+    print(f"\nModelo: {MODELO_BASE}")
+    print(f"Épocas: {epocas}")
+    print(f"Imagen: {IMG_SIZE}")
     print(f"Batch: {BATCH}")
-    print(f"Dispositivo: {dispositivo}")
+    print(f"Paciencia: {PATIENCE}")
+    print(f"Workers: {WORKERS}")
+    print(f"Dispositivo: {DISPOSITIVO}")
+
+    print("\nCargando modelo base...")
 
     modelo = YOLO(MODELO_BASE)
 
+    print("\nIniciando entrenamiento...")
+
     modelo.train(
         data=str(DATASET),
-        epochs=EPOCHS,
+        epochs=epocas,
         imgsz=IMG_SIZE,
         batch=BATCH,
         patience=PATIENCE,
+        workers=WORKERS,
+        device=DISPOSITIVO,
         project=str(MODELOS),
-        name="clasificacion",
-        device=dispositivo
+        name=nombre,
+        exist_ok=False,
+        cache=False,
+        amp=False,
+        plots=False,
+        save=True,
+        verbose=True
     )
 
     print("\nEntrenamiento finalizado.")
-    print(
-        "Modelo esperado: "
-        "modelos/clasificacion/weights/best.pt"
-    )
+    print(f"Resultados: modelos/{nombre}/")
+    print(f"Mejores pesos: modelos/{nombre}/weights/best.pt")
 
 
 # ==========================================
@@ -146,23 +178,36 @@ def entrenar():
 
 if __name__ == "__main__":
 
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(
+        description="Entrenamiento YOLO de clasificación"
+    )
 
-    parser.add_argument(
+    grupo = parser.add_mutually_exclusive_group(required=True)
+
+    grupo.add_argument(
+        "--prueba",
+        action="store_true",
+        help="Ejecutar una época de prueba"
+    )
+
+    grupo.add_argument(
         "--entrenar",
         action="store_true",
-        help="Autoriza iniciar el entrenamiento"
+        help="Ejecutar el entrenamiento completo"
     )
 
     args = parser.parse_args()
 
-    if args.entrenar:
-        entrenar()
+    if args.prueba:
 
-    else:
-        print("\nEntrenamiento no iniciado.")
-        print("El programa está preparado.")
-        print(
-            "Para entrenar posteriormente utiliza "
-            "--entrenar."
+        entrenar(
+            epocas=1,
+            nombre="clasificacion_prueba"
+        )
+
+    elif args.entrenar:
+
+        entrenar(
+            epocas=EPOCHS,
+            nombre="clasificacion"
         )

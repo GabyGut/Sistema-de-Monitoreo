@@ -1,0 +1,12 @@
+path: D:\monitoreo\Sistema-de-Monitoreo\dataset\deteccion
+train: images/train
+val: images/val
+test: images/test
+nc: 6
+names:
+- deformada
+- etiqueta_mala
+- nivel_alto
+- nivel_bajo
+- tapa_faltante
+- tapa_mal_colocada

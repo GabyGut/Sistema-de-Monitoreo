@@ -1,0 +1,9 @@
+names:
+  0: deformada
+  1: etiqueta_mala
+  2: nivel_alto
+  3: nivel_bajo
+  4: tapa_faltante
+  5: tapa_mal_colocada
+path: .
+train: train.txt

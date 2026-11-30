@@ -1,196 +1,120 @@
 
 from pathlib import Path
 import argparse
-import cv2
 from ultralytics import YOLO
 
-# ==========================================
-# CONFIGURACIÓN
-# ==========================================
-
+# Rutas principales
 ROOT = Path(__file__).resolve().parent.parent
 
-MODELO = (
-    ROOT / "modelos" / "deteccion"
-    / "weights" / "best.pt"
-)
-
+MODELO = ROOT / "modelos" / "deteccion" / "weights" / "best.pt"
+DATASET_TEST = ROOT / "dataset" / "deteccion" / "images" / "test"
 RESULTADOS = ROOT / "resultados" / "deteccion"
 
-IMG_SIZE = 640
-CONFIANZA = 0.25
 
-CLASES = [
-    "deformada",
-    "etiqueta_mala",
-    "nivel_alto",
-    "nivel_bajo",
-    "tapa_faltante",
-    "tapa_mal_colocada"
-]
+def probar_deteccion(ruta_imagen=None, confianza=0.25):
 
+    print("=" * 55)
+    print("SISTEMA DE MONITOREO")
+    print("PRUEBA VISUAL DEL MODELO YOLO - DETECCIÓN")
+    print("=" * 55)
 
-# ==========================================
-# PROBAR DETECCIÓN
-# ==========================================
-
-def probar_deteccion(ruta_imagen, mostrar):
-
-    print("\nSISTEMA DE MONITOREO")
-    print("PRUEBA YOLO - DETECCIÓN DE DEFECTOS")
-    print("=" * 45)
-
-    imagen = Path(ruta_imagen)
-
-    # Comprobar imagen
-    if not imagen.exists() or not imagen.is_file():
-        print("[ERROR] No se encontró la imagen.")
-        return
-
-    if imagen.suffix.lower() not in {
-        ".jpg", ".jpeg", ".png",
-        ".bmp", ".webp"
-    }:
-        print("[ERROR] Formato de imagen no compatible.")
-        return
-
-    # Comprobar modelo
+    # Verificar modelo
     if not MODELO.exists():
-        print("[ERROR] No se encontró el modelo entrenado.")
-        print(f"Ruta esperada: {MODELO}")
-        print("Primero será necesario entrenar el modelo.")
+        print("[ERROR] No se encontró el modelo:")
+        print(MODELO)
         return
 
-    try:
+    # Cargar modelo
+    print("\nCargando modelo...")
+    modelo = YOLO(str(MODELO))
 
-        print("[INFO] Cargando modelo...")
+    # Seleccionar imágenes
+    if ruta_imagen:
+        imagen = Path(ruta_imagen)
 
-        modelo = YOLO(str(MODELO))
+        if not imagen.is_absolute():
+            imagen = ROOT / imagen
 
-        clases_modelo = list(modelo.names.values())
-
-        if clases_modelo != CLASES:
-            print("[AVISO] Las clases del modelo no coinciden.")
-            print("Clases encontradas:", clases_modelo)
-
-        print("[INFO] Analizando imagen...")
-
-        resultados = modelo.predict(
-            source=str(imagen),
-            imgsz=IMG_SIZE,
-            conf=CONFIANZA,
-            verbose=False
-        )
-
-        resultado = resultados[0]
-
-        # Crear carpeta de resultados
-        RESULTADOS.mkdir(
-            parents=True,
-            exist_ok=True
-        )
-
-        # Dibujar detecciones
-        imagen_resultado = resultado.plot()
-
-        # Guardar imagen
-        ruta_salida = (
-            RESULTADOS / f"{imagen.stem}_detectada.jpg"
-        )
-
-        guardada = cv2.imwrite(
-            str(ruta_salida),
-            imagen_resultado
-        )
-
-        if not guardada:
-            print("[ERROR] No se pudo guardar la imagen.")
+        if not imagen.exists():
+            print(f"[ERROR] No se encontró la imagen: {imagen}")
             return
 
-        print("\nRESULTADO DEL ANÁLISIS")
-        print("-" * 45)
+        origen = str(imagen)
 
-        if resultado.boxes is None or len(resultado.boxes) == 0:
+    else:
+        if not DATASET_TEST.exists():
+            print("[ERROR] No existe la carpeta TEST.")
+            return
 
-            print("No se encontraron defectos.")
+        origen = str(DATASET_TEST)
 
-        else:
+    # Ejecutar detección
+    print("\nEjecutando detección...")
+    resultados = modelo.predict(
+        source=origen,
+        conf=confianza,
+        imgsz=512,
+        device="cpu",
+        save=True,
+        project=str(RESULTADOS),
+        name="prueba_visual",
+        exist_ok=True,
+        verbose=True
+    )
 
-            for numero, caja in enumerate(
-                resultado.boxes,
-                start=1
-            ):
+    # Mostrar resumen
+    print("\n" + "=" * 55)
+    print("RESUMEN DE DETECCIONES")
+    print("=" * 55)
 
-                clase_id = int(caja.cls.item())
-                confianza = caja.conf.item()
-                nombre = modelo.names[clase_id]
+    for resultado in resultados:
 
-                x1, y1, x2, y2 = (
-                    caja.xyxy[0].tolist()
-                )
+        nombre = Path(resultado.path).name
+        cantidad = len(resultado.boxes)
 
-                print(f"\nDetección {numero}")
-                print(f"Defecto: {nombre}")
-                print(
-                    f"Confianza: {confianza * 100:.2f}%"
-                )
+        print(f"\nImagen: {nombre}")
+        print(f"Defectos detectados: {cantidad}")
 
-                print(
-                    "Coordenadas: "
-                    f"({x1:.1f}, {y1:.1f}, "
-                    f"{x2:.1f}, {y2:.1f})"
-                )
+        for caja in resultado.boxes:
 
-        print("\n" + "-" * 45)
-        print(f"Imagen guardada en: {ruta_salida}")
+            clase_id = int(caja.cls[0])
+            confianza_caja = float(caja.conf[0])
 
-        # Mostrar imagen
-        if mostrar:
+            nombre_clase = modelo.names[clase_id]
 
-            cv2.imshow(
-                "Deteccion de defectos",
-                imagen_resultado
+            print(
+                f"  - {nombre_clase}: "
+                f"{confianza_caja * 100:.2f}%"
             )
 
-            print("\nPresiona cualquier tecla para cerrar.")
+    print("\n[OK] Prueba visual finalizada.")
+    print(f"Resultados guardados en: {RESULTADOS / 'prueba_visual'}")
 
-            cv2.waitKey(0)
-            cv2.destroyAllWindows()
-
-        print("\n[OK] Análisis finalizado.")
-
-    except Exception as error:
-
-        print(
-            f"\n[ERROR] No se pudo analizar la imagen: {error}"
-        )
-
-
-# ==========================================
-# PROGRAMA PRINCIPAL
-# ==========================================
 
 if __name__ == "__main__":
 
-    parser = argparse.ArgumentParser(
-        description="Prueba el modelo YOLO de detección."
-    )
+    parser = argparse.ArgumentParser()
 
     parser.add_argument(
         "--imagen",
-        required=True,
-        help="Ruta de la imagen que se desea analizar."
+        type=str,
+        default=None,
+        help="Ruta de una imagen específica para probar."
     )
 
     parser.add_argument(
-        "--mostrar",
-        action="store_true",
-        help="Muestra la imagen con los defectos detectados."
+        "--confianza",
+        type=float,
+        default=0.25,
+        help="Umbral de confianza entre 0 y 1."
     )
 
     args = parser.parse_args()
 
+    if not 0 < args.confianza < 1:
+        parser.error("La confianza debe estar entre 0 y 1.")
+
     probar_deteccion(
-        args.imagen,
-        args.mostrar
+        ruta_imagen=args.imagen,
+        confianza=args.confianza
     )
