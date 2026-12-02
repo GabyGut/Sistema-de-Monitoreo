@@ -31,6 +31,7 @@ from flask import (
     Response,
     jsonify,
     redirect,
+    render_template,
     request,
     send_from_directory,
     session,
