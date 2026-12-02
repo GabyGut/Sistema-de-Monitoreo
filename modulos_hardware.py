@@ -87,7 +87,100 @@ def _liberar_servos():
                 servo.value = None
 
 
+_telemetria_lock = threading.RLock()
+_telemetria_cache = {
+    "temperatura": {"ok": False, "valor": None, "error": "Esperando lectura del DS18B20."},
+    "vibracion": {"ok": False, "sensores": {}, "error": "Esperando lectura de los SW-420."},
+    "bomba": {"ok": True, "encendida": False, "modo": "apagada", "error": None},
+    "servos": {"ok": True, "running": False, "speed": 5, "direction": 1},
+    "actualizado": None,
+}
+
+
+def obtener_telemetria():
+    """Devuelve una copia segura de las últimas lecturas reales de hardware."""
+    import copy
+    with _telemetria_lock:
+        return copy.deepcopy(_telemetria_cache)
+
+
+def _iniciar_telemetria(app):
+    """Lee sensores en segundo plano para que una petición web no bloquee otra."""
+    if app.extensions.get("simel_telemetria_iniciada"):
+        return
+    app.extensions["simel_telemetria_iniciada"] = True
+
+    def consultar_hardware():
+        from datetime import datetime
+        ultima_temperatura = 0.0
+        while True:
+            ahora = time.monotonic()
+            if ahora - ultima_temperatura >= 5:
+                try:
+                    from sensor_temperatura import leer_temperatura
+                    temperatura = leer_temperatura()
+                    dato_temperatura = {
+                        "ok": True, "valor": temperatura, "unidad": "°C",
+                        "error": None,
+                    }
+                except Exception as exc:
+                    dato_temperatura = {
+                        "ok": False, "valor": None, "unidad": "°C",
+                        "error": str(exc),
+                    }
+                with _telemetria_lock:
+                    _telemetria_cache["temperatura"] = dato_temperatura
+                ultima_temperatura = ahora
+
+            try:
+                from sensor_vibracion import monitor_vibracion
+                vibracion = monitor_vibracion.estado()
+            except Exception as exc:
+                vibracion = {"ok": False, "sensores": {}, "error": str(exc)}
+
+            try:
+                from control_bomba import control_bomba
+                bomba = control_bomba.estado()
+                bomba_dato = {
+                    "ok": True,
+                    "encendida": bool(bomba.get("encendida")),
+                    "modo": bomba.get("modo", "desconocido"),
+                    "mensaje": bomba.get("mensaje"),
+                    "error": bomba.get("error"),
+                }
+            except Exception as exc:
+                bomba_dato = {"ok": False, "encendida": False, "modo": "desconocido", "error": str(exc)}
+
+            try:
+                with _motion_lock:
+                    servos_dato = {
+                        "ok": True,
+                        "running": bool(_motion["running"]),
+                        "speed": _motion["speed"],
+                        "direction": _motion["direction"],
+                    }
+            except Exception as exc:
+                servos_dato = {"ok": False, "running": False, "error": str(exc)}
+
+            with _telemetria_lock:
+                _telemetria_cache["vibracion"] = vibracion
+                _telemetria_cache["bomba"] = bomba_dato
+                _telemetria_cache["servos"] = servos_dato
+                _telemetria_cache["actualizado"] = datetime.now().astimezone().isoformat(timespec="seconds")
+
+            time.sleep(1)
+
+    threading.Thread(
+        target=consultar_hardware,
+        daemon=True,
+        name="simel-telemetria-hardware",
+    ).start()
+
+
 def registrar_rutas(app):
+    _iniciar_registro_temperatura(app)
+    _iniciar_telemetria(app)
+
     @app.get("/bomba")
     def pagina_bomba():
         return render_template("bomba.html")
