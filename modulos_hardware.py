@@ -250,24 +250,21 @@ def registrar_rutas(app):
 
     @app.get("/api/sensor/temperatura")
     def api_sensor_temperatura():
-        from datetime import datetime
-        try:
-            from sensor_temperatura import leer_temperatura
-            temperatura = leer_temperatura()
-            return jsonify(
-                ok=True,
-                sensor="DS18B20",
-                temperatura=temperatura,
-                unidad="°C",
-                timestamp=datetime.now().astimezone().isoformat()
-            )
-        except Exception as exc:
+        dato = obtener_telemetria()["temperatura"]
+        if not dato.get("ok"):
             return jsonify(
                 ok=False,
                 sensor="DS18B20",
                 temperatura=None,
-                error=str(exc)
+                error=dato.get("error") or "Sin lectura del sensor."
             ), 503
+        return jsonify(
+            ok=True,
+            sensor="DS18B20",
+            temperatura=dato.get("valor"),
+            unidad="°C",
+            timestamp=obtener_telemetria().get("actualizado")
+        )
 
     @app.get("/api/sensor/temperatura/historial")
     def api_historial_temperatura():
