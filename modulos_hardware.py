@@ -88,6 +88,69 @@ def _liberar_servos():
 
 
 def registrar_rutas(app):
+    @app.get("/bomba")
+    def pagina_bomba():
+        return render_template("bomba.html")
+
+    @app.get("/api/bomba/estado")
+    def api_estado_bomba():
+        from control_bomba import control_bomba
+        estado = control_bomba.estado()
+        return jsonify(**estado)
+
+    @app.post("/api/bomba/manual")
+    def api_bomba_manual():
+        from control_bomba import control_bomba
+        datos = request.get_json(silent=True) or {}
+        encender = datos.get("encender")
+        if not isinstance(encender, bool):
+            return jsonify(ok=False, mensaje="El campo encender debe ser verdadero o falso."), 400
+        try:
+            return jsonify(**control_bomba.manual(encender))
+        except Exception as exc:
+            app.logger.exception("No se pudo controlar la bomba.")
+            return jsonify(ok=False, mensaje=f"No se pudo controlar la bomba: {exc}"), 503
+
+    @app.post("/api/bomba/automatico")
+    def api_bomba_automatico():
+        from control_bomba import control_bomba
+        datos = request.get_json(silent=True) or {}
+        try:
+            return jsonify(**control_bomba.automatico(datos.get("duracion_segundos", 5), datos.get("pausa_segundos", 30)))
+        except (TypeError, ValueError) as exc:
+            return jsonify(ok=False, mensaje=str(exc)), 400
+        except Exception as exc:
+            app.logger.exception("No se pudo iniciar el ciclo automatico.")
+            return jsonify(ok=False, mensaje=f"No se pudo iniciar la bomba: {exc}"), 503
+
+    @app.post("/api/bomba/detener")
+    def api_detener_bomba():
+        from control_bomba import control_bomba
+        try:
+            return jsonify(**control_bomba.detener())
+        except Exception as exc:
+            app.logger.exception("No se pudo detener la bomba.")
+            return jsonify(ok=False, mensaje=str(exc)), 503
+
+    @app.get("/vibracion")
+    def pagina_vibracion():
+        return render_template("vibracion.html")
+
+    @app.get("/api/sensores/vibracion/estado")
+    def api_estado_vibracion():
+        from sensor_vibracion import monitor_vibracion
+        estado = monitor_vibracion.estado()
+        return (jsonify(**estado), 200 if estado["ok"] else 503)
+
+    @app.post("/api/sensores/vibracion/umbral")
+    def api_umbral_vibracion():
+        from sensor_vibracion import monitor_vibracion
+        datos = request.get_json(silent=True) or {}
+        try:
+            return jsonify(**monitor_vibracion.configurar(datos.get("umbral", 8)))
+        except (TypeError, ValueError) as exc:
+            return jsonify(ok=False, mensaje=str(exc)), 400
+
     @app.get("/temperatura")
     def pagina_temperatura():
         return render_template("temperatura.html")
