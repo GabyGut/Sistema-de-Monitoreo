@@ -202,3 +202,42 @@ footer{margin-top:22px;text-align:center;font-size:13px;color:var(--mut)}
 
 /* Paneles de bomba y vibracion */
 .hardware-page{max-width:900px;margin:0 auto}.hardware-heading{text-align:center;margin:24px 0 22px}.hardware-heading h2{font:600 27px/1.2 var(--num);margin:7px 0}.hardware-heading p{color:var(--mut);font-size:14px}.hardware-control-card{max-width:780px;margin:0 auto;padding:clamp(18px,4vw,30px)}.hardware-status-row{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}.hardware-status-row h2{font:600 22px var(--num);margin:5px 0}.hardware-visual{display:flex;align-items:center;gap:15px;margin:24px 0;padding:18px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}.hardware-visual strong,.hardware-visual small{display:block}.hardware-visual small{color:var(--mut);margin-top:4px}.hardware-symbol{display:grid;place-items:center;width:56px;height:56px;border-radius:14px;background:rgba(79,195,207,.1);border:1px solid var(--line);color:var(--mut);font-size:27px}.hardware-symbol.active{color:var(--ok);background:rgba(67,192,124,.12)}.hardware-section{border-top:1px solid var(--line);padding-top:20px;margin-top:20px}.hardware-section h3{font:600 16px var(--num);margin-bottom:7px}.hardware-section>.muted{margin-bottom:15px}.hardware-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}.hardware-fields.single-field{grid-template-columns:minmax(0,260px)}.hardware-fields label{display:grid;gap:7px;color:var(--mut);font-size:13px}.hardware-fields input{width:100%;min-width:0;padding:11px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font:15px "Segoe UI",system-ui,sans-serif}.hardware-actions{display:flex;gap:12px;flex-wrap:wrap}.hardware-actions .btn{min-width:180px}.hardware-readouts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px}.hardware-readouts>div{padding:13px;background:var(--panel2);border:1px solid var(--line);border-radius:9px}.hardware-readouts span,.hardware-readouts strong{display:block}.hardware-readouts span{font-size:12px;color:var(--mut)}.hardware-readouts strong{font:600 17px var(--num);margin-top:5px;overflow-wrap:anywhere}.vibration-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0}.vibration-card{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:17px}.vibration-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.vibration-count{font:600 42px var(--num);color:var(--acc);margin:16px 0 0}.vibration-card small{color:var(--mut)}.vibration-card>.muted{margin-top:10px}.safety-note{max-width:780px;margin:16px auto}.safety-note h2{font:600 16px var(--num);margin-bottom:10px}.safety-note p{color:var(--mut);font-size:13px;margin-top:9px}.safety-note code{color:var(--acc)}@media(max-width:600px){.hardware-fields,.vibration-grid{grid-template-columns:1fr}.hardware-readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.hardware-actions{flex-direction:column}.hardware-actions .btn{width:100%}.hardware-heading h2{font-size:23px}}
+
+
+/* ===== Tema claro SIMEL: identidad visual unificada ===== */
+:root{
+ --bg:#eef4f8;--panel:#ffffff;--panel2:#f3f7fa;--line:#d8e3eb;
+ --txt:#1c3447;--mut:#657b8c;--ok:#23845d;--bad:#c64d55;--warn:#b87916;
+ --acc:#247c98;--btn-txt:#ffffff;--sombra:0 8px 26px rgba(35,67,89,.07);
+}
+body{background:linear-gradient(180deg,#f5f9fc 0%,var(--bg) 100%);color:var(--txt)}
+header,.card{box-shadow:var(--sombra);border-color:var(--line)}
+header{background:rgba(255,255,255,.94)}
+.marca{background:repeating-conic-gradient(#247c98 0 9deg,#155a78 9deg 18deg)}
+.marca::after{background:#fff;box-shadow:inset 0 0 0 3px #247c98}
+.status{background:#e8f3f6}
+.dot{box-shadow:0 0 0 0 rgba(35,132,93,.3)}
+.card{background:var(--panel)}
+.card h2{color:#203d52}
+.kpi{border-top-color:#d7e4ec}
+.kpi.ok{border-top-color:var(--ok)}.kpi.bad{border-top-color:var(--bad)}.kpi.acc{border-top-color:var(--acc)}
+.btn{background:var(--acc);color:#fff;box-shadow:0 3px 9px rgba(36,124,152,.12)}
+.btn.sec{background:#eaf2f6;color:#24465b;box-shadow:inset 0 0 0 1px #d5e2ea}
+.btn.stop{background:var(--bad);color:#fff}
+.menu-toggle{background:#edf4f8;border-color:var(--line)}
+.menu-toggle span{background:#29495d}
+.menu-panel{background:#fff;border-color:var(--line);box-shadow:0 15px 38px rgba(35,67,89,.16)}
+.menu-panel a{color:var(--txt)}.menu-panel a:hover,.menu-panel a[aria-current="page"]{background:#eaf3f7;color:var(--acc)}
+select,.wifi-select,.wifi-password,.hardware-fields input{background:#f8fbfd;color:var(--txt);border-color:var(--line)}
+.servo-card,.vibration-card,.hardware-visual,.servo-readouts>div,.hardware-readouts>div,.temp-meta div,.temp-hour-row{background:#f4f8fb;border-color:var(--line)}
+.servo-symbol,.hardware-symbol{background:#e8f3f6;border-color:#d4e5ec;color:var(--acc)}
+.servo-visual{background:linear-gradient(135deg,rgba(36,124,152,.10),rgba(36,124,152,.025));border-color:var(--line)}
+.temp-status{background:#edf4f8}
+.video{background:#dfe8ee}
+.safety-note{background:#fff}
+.tag.ok{background:#e6f4ed;color:#20744f}.tag.bad{background:#fff0f0;color:#b43e48}.tag.warn{background:#fff5e3;color:#99620e}
+.feedback{color:#247c98}
+.hardware-heading p,.servo-page-heading p{color:var(--mut)}
+input,button,select{font-family:inherit}
+:focus-visible{outline-color:#247c98}
+@media(max-width:700px){.wrap{padding:14px}.card{padding:16px}header{padding:13px 15px}}
