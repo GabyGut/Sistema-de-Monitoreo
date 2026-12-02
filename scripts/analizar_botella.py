@@ -318,6 +318,7 @@ def analizar_botella(ruta_imagen):
         print(f"\n[ERROR] No se pudo analizar la botella: {error}")
 
 
+
 # ==========================================
 # PROGRAMA PRINCIPAL
 # ==========================================
@@ -331,10 +332,54 @@ if __name__ == "__main__":
     parser.add_argument(
         "--imagen",
         type=str,
-        required=True,
-        help="Ruta de la imagen que se desea analizar."
+        help="Ruta de una imagen individual."
+    )
+
+    parser.add_argument(
+        "--carpeta",
+        type=str,
+        help="Ruta de una carpeta con imágenes."
     )
 
     args = parser.parse_args()
 
-    analizar_botella(args.imagen)
+    if not args.imagen and not args.carpeta:
+        parser.error("Debes indicar --imagen o --carpeta.")
+
+    if args.imagen and args.carpeta:
+        parser.error("Utiliza solamente --imagen o --carpeta.")
+
+    if args.imagen:
+        analizar_botella(args.imagen)
+
+    elif args.carpeta:
+
+        carpeta = Path(args.carpeta)
+
+        if not carpeta.is_absolute():
+            carpeta = ROOT / carpeta
+
+        if not carpeta.exists() or not carpeta.is_dir():
+            parser.error(f"No existe la carpeta: {carpeta}")
+
+        formatos = {
+            ".jpg", ".jpeg", ".png",
+            ".bmp", ".webp"
+        }
+
+        imagenes = sorted(
+            archivo for archivo in carpeta.iterdir()
+            if archivo.is_file()
+            and archivo.suffix.lower() in formatos
+        )
+
+        if not imagenes:
+            print("[AVISO] No se encontraron imágenes.")
+        else:
+            print(f"\n[INFO] Imágenes encontradas: {len(imagenes)}")
+
+            for numero, imagen in enumerate(imagenes, start=1):
+                print(f"\n\nPROCESANDO IMAGEN {numero}/{len(imagenes)}")
+                analizar_botella(imagen)
+
+            print("\n[OK] Procesamiento de carpeta finalizado.")
