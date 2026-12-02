@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<title>Acceso | SIMEL</title>
+<style>
+:root{--ink:#183247;--muted:#657b8b;--line:#d8e4ec;--primary:#176b87}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at 12% 12%,#d6edf2,transparent 35%),radial-gradient(circle at 88% 85%,#dce8f8,transparent 35%),#edf4f8;color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+.shell{width:100%;max-width:440px}.brand{text-align:center;margin-bottom:22px}.mark{display:grid;place-items:center;width:62px;height:62px;margin:auto auto 14px;border-radius:19px;background:linear-gradient(145deg,#1d8099,#225b83);color:white;font-size:27px;font-weight:800;box-shadow:0 12px 26px #176b8738}
+.brand h1{margin:0;font-size:25px;letter-spacing:.7px}.brand p{margin:5px 0;color:var(--muted);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+form{background:#fff;border:1px solid #cddce7e6;border-radius:22px;padding:clamp(25px,6vw,38px);box-shadow:0 22px 65px #21465f1f}
+h2{text-align:center;font-size:21px;margin:0 0 5px}.intro{text-align:center;color:var(--muted);font-size:14px;margin:0 0 25px}
+label{display:block;font-size:13px;font-weight:650;color:#38566b;margin:0 0 7px}input{width:100%;padding:13px 14px;margin-bottom:17px;border-radius:11px;border:1px solid var(--line);background:#f8fbfd;color:var(--ink);font-size:15px}
+input:focus{outline:0;border-color:#398ba4;box-shadow:0 0 0 3px #398ba422}button{width:100%;padding:13px;border:0;border-radius:11px;background:linear-gradient(100deg,var(--primary),#287e98);color:#fff;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 8px 18px #176b8733}
+.error{background:#fff0f0;color:#b8323b;padding:10px 12px;border-radius:9px;margin-bottom:16px;text-align:center}.foot{text-align:center;color:#78909f;font-size:12px;margin-top:19px}
+</style></head>
+<body><main class="shell">
+<div class="brand"><div class="mark">S</div><h1>SIMEL</h1><p>Sistema inteligente de monitoreo de línea</p></div>
+<form method="post"><h2>Bienvenido</h2><p class="intro">Inicia sesión para acceder al panel de control</p>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<label for="usuario">Usuario</label><input id="usuario" name="usuario" autocomplete="username" autofocus required>
+<label for="clave">Contraseña</label><input id="clave" name="clave" type="password" autocomplete="current-password" required>
+<button type="submit">Iniciar sesión</button></form><p class="foot">SIMEL · Monitoreo y control de procesos</p>
+</main></body></html>
