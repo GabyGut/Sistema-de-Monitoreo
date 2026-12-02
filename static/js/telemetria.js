@@ -1,48 +1,46 @@
-/* telemetria.js - Telemetría del equipo, salud y alertas */
-/* ---------- Telemetría y alertas ----------
-   Ruta esperada: GET /api/telemetria -> {"vibracion":0.42,"temperatura":38.5,"corriente":1.8}
-   Si no responde, se simula y la tarjeta lo indica. Ajusta umbrales (w = advertencia, c = crítico) aquí. */
-const TEL_URL = "/api/telemetria";
-const LIM = {
-  vibracion:{n:"Vibración del motor",u:"g",w:.6,c:1,d:2,b:.35},
-  temperatura:{n:"Temperatura del motor",u:"°C",w:55,c:70,d:1,b:40},
-  corriente:{n:"Corriente de la banda",u:"A",w:2.5,c:3.5,d:2,b:1.8}};
-const HT = {vibracion:[],temperatura:[],corriente:[]};
-let T = {}, telSim = false;
-const nv = (k,v) => v>=LIM[k].c ? 2 : v>=LIM[k].w ? 1 : 0;
+/* Telemetría SIMEL: solo datos entregados por el hardware real. */
+const TEL_URL="/api/telemetria";
+let T={};
+const esc=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 async function telemetria(){
-  try{ const r = await fetch(TEL_URL,{cache:"no-store"}); if(!r.ok) throw 0; T = await r.json(); telSim = false; }
-  catch(e){ telSim = true; T = {};
-    for(const k in LIM){ const p = HT[k].slice(-1)[0] ?? LIM[k].b;
-      T[k] = Math.max(0, p+(LIM[k].b-p)*.05+(Math.random()-.5)*LIM[k].b*.12); } }
-  for(const k in LIM){ HT[k].push(+T[k]||0); if(HT[k].length>40) HT[k].shift(); }
+ try{
+  const r=await fetch(TEL_URL,{cache:"no-store"});
+  if(r.status===401){location.href="/login";return;}
+  const d=await r.json();
+  if(!r.ok||!d.ok)throw new Error(d.error||"Telemetría no disponible");
+  T=d;
   pintarTel();
-}
-function alertasAct(){
-  const a = [], s = S.sistema || {};
-  if(s.camara_ok === false) a.push([2,"Sin imagen de la cámara","Revisa la conexión de la cámara."]);
-  if(S.total>=10 && S.danadas/S.total>.1) a.push([1,"Rechazo alto: "+(S.danadas/S.total*100).toFixed(1)+" %","Revisa el defecto más frecuente."]);
-  for(const k in LIM){ const n = nv(k,+T[k]||0);
-    if(n) a.push([n, LIM[k].n+(n==2?" crítica":" elevada")+": "+(+T[k]).toFixed(LIM[k].d)+" "+LIM[k].u, "Normal hasta "+LIM[k].w+" "+LIM[k].u+"."]); }
-  return a;
+ }catch(e){
+  T={error:e.message};
+  pintarTel();
+ }
 }
 function pintarTel(){
-  $("tel").innerHTML = Object.keys(LIM).map(k=>{
-    const L = LIM[k], v = +T[k]||0, n = nv(k,v), h = HT[k], mx = Math.max(L.c*1.1,...h);
-    const pts = h.map((y,i)=>(i/39*100).toFixed(1)+","+(30-y/mx*28).toFixed(1)).join(" ");
-    return `<div class="card kpi ${["ok","warn","bad"][n]}" style="padding:14px"><div class="lbl">${L.n}</div>
-      <div class="val" style="font-size:30px">${v.toFixed(L.d)} <small style="font-size:14px;color:var(--mut)">${L.u}</small></div>
-      <div class="sub">${["Normal","Elevada","Crítica"][n]}</div>
-      <svg viewBox="0 0 100 30" preserveAspectRatio="none" style="width:100%;height:36px;margin-top:6px"><polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`;
-  }).join("");
-  let p = 0; for(const k in LIM){ const n = nv(k,+T[k]||0); p += n==2 ? 35 : n==1 ? 12 : 0; }
-  const sc = Math.max(0,100-p);
-  $("salTxt").textContent = sc+" %"; $("salBar").style.width = sc+"%";
-  $("salBar").style.background = sc>80 ? "var(--ok)" : sc>50 ? "var(--warn)" : "var(--bad)";
-  $("telSim").innerHTML = telSim ? '<span class="demo">simulado</span>' : "en vivo";
-  const a = alertasAct();
-  $("nAle").textContent = a.length+(a.length==1?" activa":" activas");
-  $("alertas").innerHTML = a.map(x=>`<li title="${x[2]}"><span class="tag ${x[0]==2?"bad":"warn"}">${x[0]==2?"CRÍTICA":"AVISO"}</span><span>${x[1]}</span></li>`).join("")
-    || '<li style="color:var(--mut)">Sin alertas. La línea opera con normalidad.</li>';
+ const root=$("tel"),items=[];
+ const temp=T.temperatura||{};
+ items.push({name:"Temperatura DS18B20",value:temp.ok&&Number.isFinite(Number(temp.valor))?Number(temp.valor).toFixed(2)+" °C":"Sin conexión",detail:temp.ok?"Lectura real del sensor":"No hay lectura válida",ok:!!temp.ok});
+ const vib=T.vibracion||{};
+ if(vib.ok){
+  const s=vib.sensores||{};
+  for(const [key,label] of [["sensor_1","Vibración · sensor 1"],["sensor_2","Vibración · sensor 2"]]){
+   const x=s[key]||{};
+   items.push({name:label,value:Number(x.eventos_10s??0)+" eventos / 10 s",detail:x.vibracion_detectada?"Vibración detectada": "Sin pulsos recientes",ok:true,alert:!!x.excesiva});
+  }
+ }else items.push({name:"Sensores SW-420",value:"Sin conexión",detail:vib.error||"No hay lectura de los sensores",ok:false});
+ const pump=T.bomba||{};
+ items.push({name:"Bomba peristáltica",value:pump.ok?(pump.encendida?"Encendida":"Apagada"):"Sin conexión",detail:pump.ok?("Modo: "+(pump.modo||"—")):(pump.error||"Estado no disponible"),ok:!!pump.ok,alert:!!pump.error});
+ const serv=T.servos||{};
+ items.push({name:"Servomotores MG995",value:serv.ok?(serv.running?"En movimiento":"Detenidos"):"Sin conexión",detail:serv.ok?("Velocidad: "+(serv.speed??"—")+"/10"):(serv.error||"Estado no disponible"),ok:!!serv.ok});
+ root.innerHTML=items.map(x=>'<article class="card kpi '+(x.alert?"bad":x.ok?"ok":"warn")+'" style="padding:14px;min-width:0"><div class="lbl">'+esc(x.name)+'</div><div class="val" style="font-size:clamp(19px,2vw,27px);overflow-wrap:anywhere">'+esc(x.value)+'</div><div class="sub">'+esc(x.detail)+'</div><span class="tag '+(x.alert?"bad":x.ok?"ok":"warn")+'">'+(x.alert?"Alerta":x.ok?"Disponible":"Sin datos")+'</span></article>').join("");
+ const healthy=items.filter(x=>x.ok).length;
+ const score=Math.round(healthy/items.length*100);
+ $("salTxt").textContent=score+" %";
+ $("salBar").style.width=score+"%";
+ $("salBar").style.background=score>=80?"var(--ok)":score>=50?"var(--warn)":"var(--bad)";
+ $("telSim").textContent=T.actualizado?"Lecturas reales · "+new Date(T.actualizado).toLocaleTimeString("es-MX"):"Esperando hardware";
+ const alerts=items.filter(x=>!x.ok||x.alert);
+ $("nAle").textContent=alerts.length+(alerts.length===1?" activa":" activas");
+ $("alertas").innerHTML=alerts.map(x=>'<li><span class="tag '+(x.alert?"bad":"warn")+'">'+(x.alert?"ALERTA":"SIN DATOS")+'</span><span>'+esc(x.name)+": "+esc(x.detail)+'</span></li>').join("")||'<li style="color:var(--mut)">Sin alertas de hardware.</li>';
 }
-telemetria(); setInterval(telemetria, CONFIG.POLL_MS);
+telemetria();
+setInterval(telemetria,2000);
