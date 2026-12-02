@@ -1197,6 +1197,12 @@ def video_feed():
 # API DE ESTADÍSTICAS
 # ==========================================
 
+@app.route("/api/telemetria")
+def api_telemetria():
+    from modulos_hardware import obtener_telemetria
+    return jsonify(ok=True, **obtener_telemetria())
+
+
 @app.route("/api/estadisticas")
 def api_estadisticas():
 
