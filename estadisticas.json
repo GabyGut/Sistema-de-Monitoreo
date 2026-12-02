@@ -1,1 +1,138 @@
-{"fecha": "2026-11-20", "total": 11, "buenas": 1, "danadas": 10, "defectos": {"tapa": 7, "etiqueta": 9, "deformada": 1}, "por_hora": [{"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 5}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}, {"b": 0, "d": 0}], "eventos": [{"hora": "22:23:43", "ok": false, "detalle": "Defecto: tapa"}, {"hora": "22:31:15", "ok": false, "detalle": "Defecto: etiqueta"}, {"hora": "22:31:21", "ok": false, "detalle": "Defecto: tapa, etiqueta, deformada"}, {"hora": "22:31:32", "ok": true, "detalle": "Botella aprobada"}, {"hora": "11:39:32", "ok": false, "detalle": "Defecto: tapa, etiqueta"}, {"hora": "11:49:43", "ok": false, "detalle": "Defecto: etiqueta"}, {"hora": "02:35:39", "ok": false, "detalle": "Defecto: tapa, etiqueta"}, {"hora": "02:37:14", "ok": false, "detalle": "Defecto: tapa, etiqueta"}, {"hora": "02:42:29", "ok": false, "detalle": "Defecto: tapa, etiqueta"}, {"hora": "02:48:26", "ok": false, "detalle": "Defecto: etiqueta"}, {"hora": "02:51:31", "ok": false, "detalle": "Defecto: tapa, etiqueta"}]}
+{
+    "fecha": "2026-12-02",
+    "total": 0,
+    "buenas": 0,
+    "danadas": 0,
+    "revision": 0,
+    "defectos": {
+        "deformada": 0,
+        "etiqueta_mala": 0,
+        "nivel_alto": 0,
+        "nivel_bajo": 0,
+        "tapa_faltante": 0,
+        "tapa_mal_colocada": 0
+    },
+    "por_hora": [
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        },
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        }
+    ],
+    "eventos": []
+}

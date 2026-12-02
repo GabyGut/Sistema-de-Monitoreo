@@ -1,400 +1,1481 @@
-"""
-app.py - Monitor de línea de embotellado con visión real (Flask + OpenCV).
 
-Colócalo en la MISMA carpeta que captura.py y monitor_linea.html.
-Uso:   python app.py --camara 1
-Luego abre http://localhost:5000
-(No ejecutes captura.py al mismo tiempo: solo un programa puede usar la cámara.)
 """
+app.py - Sistema de monitoreo de línea de embotellado.
+
+Motor de inspección:
+    YOLO clasificación + YOLO detección.
+
+Uso:
+    python app.py
+    python app.py --camara 1
+    python app.py --puerto 5000
+
+Interfaz:
+    http://localhost:5000
+"""
+
 import argparse
 import json
 import os
-import pickle
 import threading
 import time
+
 from collections import deque
 from datetime import datetime
 
 import cv2
 import numpy as np
-from flask import (Flask, Response, jsonify, redirect, request, send_from_directory,
-                   session, url_for)
+
+from flask import (
+    Flask,
+    Response,
+    jsonify,
+    redirect,
+    request,
+    send_from_directory,
+    session,
+    url_for
+)
+
+from inspeccion_yolo import inspector
+
+
+# ==========================================
+# CONFIGURACIÓN GENERAL
+# ==========================================
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+
 os.chdir(AQUI)
-import captura as cm  # reutiliza cámara, carpetas, categorías, guía y numeración
+
+import captura as cm
 
 BASE = cm.CARPETA_BASE
-FONDO_PATH = os.path.join(BASE, "fondo.jpg")
-MODELO_PATH = "modelo.pkl"
-STATS_PATH = "estadisticas.json"
 
-# ---------------- Parámetros ajustables ----------------
-UMBRAL_DIF = 30        # diferencia mínima contra el fondo para considerar "botella"
-AREA_MIN = 0.06        # fracción mínima de la guía que debe ocupar la botella
-FRAMES_ESTABLE = 6     # cuadros seguidos con botella antes de inspeccionar
-FRAMES_AUSENTE = 8     # cuadros sin botella para rearmar el conteo
-# Límites mínimos por prueba (se ajustan solos con tus fotos al entrenar)
-PISOS = {"tapa_color": 15, "tapa_alto": 3, "et_color": 15, "et_forma": 0.15, "forma": 2.0}
-RELEVANTES = {"tapa_faltante": ["tapa_color", "tapa_alto"],
-              "etiqueta_mala": ["et_color", "et_forma"],
-              "deformada": ["forma"]}
-DEF_DE = {"tapa_color": "tapa", "tapa_alto": "tapa", "et_color": "etiqueta",
-          "et_forma": "etiqueta", "forma": "deformada"}
-USUARIO = "admin"      # usuario del login
-CLAVE = "admin"        # contraseña del login
-# --------------------------------------------------------
+FONDO_PATH = os.path.join(BASE, "fondo.jpg")
+
+STATS_PATH = os.path.join(
+    AQUI,
+    "estadisticas.json"
+)
+
+UMBRAL_DIF = 30
+AREA_MIN = 0.06
+
+FRAMES_ESTABLE = 6
+FRAMES_AUSENTE = 8
+
+TIEMPO_RESULTADO = 2.0
+
+DEFECTOS_YOLO = (
+    "deformada",
+    "etiqueta_mala",
+    "nivel_alto",
+    "nivel_bajo",
+    "tapa_faltante",
+    "tapa_mal_colocada"
+)
+
+COLORES_ESTADO = {
+    "aceptada": (0, 200, 0),
+    "rechazada": (0, 0, 255),
+    "revision": (0, 200, 255)
+}
+
+USUARIO = "admin"
+CLAVE = "admin"
+
+
+# ==========================================
+# ESTADO GLOBAL
+# ==========================================
 
 lock = threading.RLock()
-E = {"ultimo": None, "anotado": None, "camara_ok": False, "conteo_activo": True,
-     "fondo": None, "modelo": None, "resultado": None}
+
+E = {
+    "ultimo": None,
+    "anotado": None,
+    "camara_ok": False,
+    "conteo_activo": True,
+    "fondo": None,
+    "resultado": None,
+    "error": None
+}
+
 marcas = deque(maxlen=500)
 
 
-# ======================= Visión =======================
-def recortar(img):
-    h, w = img.shape[:2]
-    return img[int(h * cm.GUIA_Y1):int(h * cm.GUIA_Y2), int(w * cm.GUIA_X1):int(w * cm.GUIA_X2)]
+# ==========================================
+# RECORTAR ZONA DE INSPECCIÓN
+# ==========================================
 
+def recortar(img):
+
+    h, w = img.shape[:2]
+
+    return img[
+        int(h * cm.GUIA_Y1):int(h * cm.GUIA_Y2),
+        int(w * cm.GUIA_X1):int(w * cm.GUIA_X2)
+    ]
+
+
+# ==========================================
+# SEGMENTACIÓN DE BOTELLA
+# ==========================================
 
 def segmentar(frame, fondo):
-    a = cv2.GaussianBlur(recortar(frame), (7, 7), 0)
-    b = cv2.GaussianBlur(recortar(fondo), (7, 7), 0)
-    d = cv2.cvtColor(cv2.absdiff(a, b), cv2.COLOR_BGR2GRAY)
-    m = (d > UMBRAL_DIF).astype(np.uint8) * 255
-    k = np.ones((9, 9), np.uint8)
-    return cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_CLOSE, k), cv2.MORPH_OPEN, k)
 
+    a = cv2.GaussianBlur(
+        recortar(frame),
+        (7, 7),
+        0
+    )
+
+    b = cv2.GaussianBlur(
+        recortar(fondo),
+        (7, 7),
+        0
+    )
+
+    diferencia = cv2.cvtColor(
+        cv2.absdiff(a, b),
+        cv2.COLOR_BGR2GRAY
+    )
+
+    mascara = (
+        diferencia > UMBRAL_DIF
+    ).astype(np.uint8) * 255
+
+    kernel = np.ones(
+        (9, 9),
+        np.uint8
+    )
+
+    mascara = cv2.morphologyEx(
+        mascara,
+        cv2.MORPH_CLOSE,
+        kernel
+    )
+
+    mascara = cv2.morphologyEx(
+        mascara,
+        cv2.MORPH_OPEN,
+        kernel
+    )
+
+    return mascara
+
+
+# ==========================================
+# DETECTAR PRESENCIA DE BOTELLA
+# ==========================================
 
 def botella(mask):
-    """Devuelve (x, y, w, h, silueta_llena) de la botella o None."""
-    cs, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    if not cs:
+
+    contornos, _ = cv2.findContours(
+        mask,
+        cv2.RETR_EXTERNAL,
+        cv2.CHAIN_APPROX_SIMPLE
+    )
+
+    if not contornos:
         return None
-    c = max(cs, key=cv2.contourArea)
-    if cv2.contourArea(c) < AREA_MIN * mask.size:
+
+    contorno = max(
+        contornos,
+        key=cv2.contourArea
+    )
+
+    if cv2.contourArea(contorno) < AREA_MIN * mask.size:
         return None
+
     lleno = np.zeros_like(mask)
-    cv2.drawContours(lleno, [c], -1, 255, -1)
-    return (*cv2.boundingRect(c), lleno)
+
+    cv2.drawContours(
+        lleno,
+        [contorno],
+        -1,
+        255,
+        -1
+    )
+
+    return (
+        *cv2.boundingRect(contorno),
+        lleno
+    )
 
 
-def _norm(p):
-    return (p - p.mean()) / (p.std() + 1e-6)
+# ==========================================
+# ESTADÍSTICAS
+# ==========================================
 
-
-def caracteristicas(frame, x, y, w, h, lleno):
-    roi = recortar(frame)
-    lab = cv2.cvtColor(roi, cv2.COLOR_BGR2LAB).astype(np.float32)
-    filas = np.linspace(y + h * 0.05, y + h * 0.95, 12).astype(int)
-    perfil = np.array([np.count_nonzero(lleno[r]) for r in filas], np.float32) / h
-    tapa = lab[y:y + max(1, int(.12 * h)), x + int(.3 * w):x + int(.7 * w)]
-    sl = (slice(y + int(.40 * h), y + int(.75 * h)), slice(x + int(.1 * w), x + int(.9 * w)))
-    et = lab[sl]
-    gris = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)[sl]
-    patch = _norm(cv2.resize(gris, (48, 32)).astype(np.float32))
-    return {"perfil": perfil, "tapa_lab": tapa.mean((0, 1)), "alto": h / lleno.shape[0] * 100,
-            "et_lab": et.mean((0, 1)), "et_patch": patch}
-
-
-def distancias(c, mu):
-    return {"tapa_color": float(np.linalg.norm(c["tapa_lab"] - mu["tapa_lab"])),
-            "tapa_alto": abs(c["alto"] - mu["alto"]),
-            "et_color": float(np.linalg.norm(c["et_lab"] - mu["et_lab"])),
-            "et_forma": 1 - float(np.mean(c["et_patch"] * mu["et_patch"])),
-            "forma": float(np.abs(c["perfil"] - mu["perfil"]).mean() * 100)}
-
-
-def evaluar(car):
-    m = E["modelo"]
-    fallas = []
-    for k, v in distancias(car, m["mu"]).items():
-        if v > m["lim"][k] and DEF_DE[k] not in fallas:
-            fallas.append(DEF_DE[k])
-    return fallas
-
-
-def _cargar(cat, fondo):
-    salida, carpeta = [], os.path.join(BASE, cat)
-    for f in sorted(os.listdir(carpeta)):
-        img = cv2.imread(os.path.join(carpeta, f)) if f.lower().endswith(".jpg") else None
-        if img is None:
-            continue
-        if img.shape != fondo.shape:
-            img = cv2.resize(img, (fondo.shape[1], fondo.shape[0]))
-        b = botella(segmentar(img, fondo))
-        if b:
-            salida.append(caracteristicas(img, *b))
-    return salida
-
-
-def construir_modelo():
-    """'Entrenar': aprende la botella de referencia y los límites a partir del dataset."""
-    fondo = cv2.imread(FONDO_PATH)
-    if fondo is None:
-        return "Falta el fondo: quita la botella y captura la foto 'fondo'."
-    buenas = _cargar("buenas", fondo)
-    if len(buenas) < 5:
-        return f"Necesito al menos 5 fotos 'buenas' donde se detecte la botella (van {len(buenas)})."
-    mu = {"perfil": np.mean([b["perfil"] for b in buenas], 0),
-          "tapa_lab": np.mean([b["tapa_lab"] for b in buenas], 0),
-          "alto": float(np.mean([b["alto"] for b in buenas])),
-          "et_lab": np.mean([b["et_lab"] for b in buenas], 0),
-          "et_patch": _norm(np.mean([b["et_patch"] for b in buenas], 0))}
-    dg = [distancias(b, mu) for b in buenas]
-    lim = {k: max(max(d[k] for d in dg) * 1.5, PISOS[k]) for k in PISOS}
-    usados = []
-    for cat, claves in RELEVANTES.items():
-        malas = _cargar(cat, fondo)
-        if not malas:
-            continue
-        usados.append(f"{cat}: {len(malas)}")
-        dm = [distancias(m, mu) for m in malas]
-        for k in claves:
-            mg, md = max(d[k] for d in dg), min(d[k] for d in dm)
-            if md > mg * 1.1:           # defecto separable de lo bueno: ajusta el límite
-                lim[k] = max((mg + md) / 2, mg * 1.05)
-    modelo = {"mu": mu, "lim": lim}
-    with open(MODELO_PATH, "wb") as f:
-        pickle.dump(modelo, f)
-    E["modelo"] = modelo
-    extra = f" Defectos usados: {', '.join(usados)}." if usados else " (sin fotos de defectos todavía)."
-    return f"Modelo entrenado con {len(buenas)} fotos buenas.{extra}"
-
-
-# ======================= Estadísticas =======================
 def _horas():
-    return [{"b": 0, "d": 0} for _ in range(24)]
+
+    return [
+        {
+            "b": 0,
+            "d": 0,
+            "r": 0
+        }
+        for _ in range(24)
+    ]
+
+
+def estadisticas_iniciales():
+
+    return {
+        "fecha": datetime.now().strftime("%Y-%m-%d"),
+        "total": 0,
+        "buenas": 0,
+        "danadas": 0,
+        "revision": 0,
+        "defectos": {
+            nombre: 0
+            for nombre in DEFECTOS_YOLO
+        },
+        "por_hora": _horas(),
+        "eventos": []
+    }
+
+
+def guardar_stats(datos):
+
+    temporal = STATS_PATH + ".tmp"
+
+    with open(
+        temporal,
+        "w",
+        encoding="utf-8"
+    ) as archivo:
+
+        json.dump(
+            datos,
+            archivo,
+            ensure_ascii=False,
+            indent=4
+        )
+
+    os.replace(
+        temporal,
+        STATS_PATH
+    )
+
+
+def respaldar_stats(datos):
+
+    nombre = (
+        "estadisticas_anterior_"
+        + datetime.now().strftime(
+            "%Y%m%d_%H%M%S_%f"
+        )
+        + ".json"
+    )
+
+    ruta = os.path.join(
+        AQUI,
+        nombre
+    )
+
+    with open(
+        ruta,
+        "w",
+        encoding="utf-8"
+    ) as archivo:
+
+        json.dump(
+            datos,
+            archivo,
+            ensure_ascii=False,
+            indent=4
+        )
+
+    print(
+        f"[INFO] Estadísticas anteriores respaldadas: {nombre}"
+    )
 
 
 def cargar_stats():
-    hoy = datetime.now().strftime("%Y-%m-%d")
-    if os.path.exists(STATS_PATH):
-        with open(STATS_PATH, encoding="utf-8") as f:
-            s = json.load(f)
-        if s.get("fecha") != hoy:
-            s["fecha"], s["por_hora"] = hoy, _horas()
-        return s
-    return {"fecha": hoy, "total": 0, "buenas": 0, "danadas": 0,
-            "defectos": {"tapa": 0, "etiqueta": 0, "deformada": 0},
-            "por_hora": _horas(), "eventos": []}
+
+    inicial = estadisticas_iniciales()
+
+    if not os.path.isfile(STATS_PATH):
+
+        return inicial
+
+    try:
+
+        with open(
+            STATS_PATH,
+            encoding="utf-8"
+        ) as archivo:
+
+            datos = json.load(archivo)
+
+    except (OSError, json.JSONDecodeError) as error:
+
+        print(
+            f"[ERROR] No se pudieron leer las estadísticas: {error}"
+        )
+
+        raise
+
+    # Separar estadísticas del modelo anterior.
+    if "revision" not in datos:
+
+        respaldar_stats(datos)
+
+        guardar_stats(inicial)
+
+        return inicial
+
+    # Comenzar un registro nuevo cada día.
+    if datos.get("fecha") != inicial["fecha"]:
+
+        respaldar_stats(datos)
+
+        guardar_stats(inicial)
+
+        return inicial
+
+    for defecto in DEFECTOS_YOLO:
+
+        datos["defectos"].setdefault(
+            defecto,
+            0
+        )
+
+    for hora in datos["por_hora"]:
+
+        hora.setdefault(
+            "r",
+            0
+        )
+
+    return datos
 
 
 S = cargar_stats()
 
 
-def registrar(fallas, frame):
-    ahora, ok = datetime.now(), not fallas
+def verificar_fecha():
+
+    hoy = datetime.now().strftime("%Y-%m-%d")
+
+    if S["fecha"] != hoy:
+
+        respaldar_stats(S)
+
+        S.clear()
+
+        S.update(
+            estadisticas_iniciales()
+        )
+
+        marcas.clear()
+
+        guardar_stats(S)
+
+
+# ==========================================
+# REGISTRAR RESULTADO DE INSPECCIÓN
+# ==========================================
+
+def registrar(resultado, frame):
+
+    ahora = datetime.now()
+
+    estado = resultado["estado"]
+
+    categoria = resultado["categoria"]
+
+    confianza = resultado["confianza"]
+
+    defectos = resultado["defectos"]
+
+    campos = {
+        "aceptada": ("buenas", "b"),
+        "rechazada": ("danadas", "d"),
+        "revision": ("revision", "r")
+    }
+
+    campo, campo_hora = campos[estado]
+
+    if estado == "aceptada":
+
+        detalle = (
+            "Botella aprobada "
+            f"({confianza * 100:.1f} %)"
+        )
+
+    elif estado == "rechazada":
+
+        detalle = (
+            "Defecto: "
+            + ", ".join(defectos)
+        )
+
+    else:
+
+        detalle = (
+            "Revisión: "
+            + categoria
+            + f" ({confianza * 100:.1f} %). "
+            + resultado["motivo"]
+        )
+
     with lock:
-        if S["fecha"] != ahora.strftime("%Y-%m-%d"):
-            S["fecha"], S["por_hora"] = ahora.strftime("%Y-%m-%d"), _horas()
+
+        verificar_fecha()
+
         S["total"] += 1
-        S["buenas" if ok else "danadas"] += 1
-        S["por_hora"][ahora.hour]["b" if ok else "d"] += 1
-        for f in fallas:
-            S["defectos"][f] += 1
-        S["eventos"].append({"hora": ahora.strftime("%H:%M:%S"), "ok": ok,
-                             "detalle": "Botella aprobada" if ok else "Defecto: " + ", ".join(fallas)})
+
+        S[campo] += 1
+
+        S["por_hora"][ahora.hour][campo_hora] += 1
+
+        if estado == "rechazada":
+
+            for defecto in defectos:
+
+                if defecto in S["defectos"]:
+
+                    S["defectos"][defecto] += 1
+
+        S["eventos"].append({
+            "hora": ahora.strftime("%H:%M:%S"),
+            "ok": estado == "aceptada",
+            "estado": estado,
+            "categoria": categoria,
+            "confianza": confianza,
+            "defectos": defectos,
+            "detalle": detalle
+        })
+
         del S["eventos"][:-30]
-        marcas.append(time.time())
-        with open(STATS_PATH, "w", encoding="utf-8") as f:
-            json.dump(S, f)
-    if not ok:  # guarda la imagen para revisarla y reentrenar después
-        os.makedirs(os.path.join(BASE, "rechazadas"), exist_ok=True)
-        cv2.imwrite(os.path.join(BASE, "rechazadas", ahora.strftime("%Y%m%d_%H%M%S") + ".jpg"), frame)
+
+        marcas.append(
+            time.time()
+        )
+
+        guardar_stats(S)
+
+    # Guardar evidencia de botellas rechazadas
+    # o pendientes de revisión.
+    if estado != "aceptada":
+
+        carpeta = (
+            "rechazadas"
+            if estado == "rechazada"
+            else "revision"
+        )
+
+        destino = os.path.join(
+            BASE,
+            carpeta
+        )
+
+        os.makedirs(
+            destino,
+            exist_ok=True
+        )
+
+        nombre = ahora.strftime(
+            "%Y%m%d_%H%M%S_%f"
+        ) + ".jpg"
+
+        ruta = os.path.join(
+            destino,
+            nombre
+        )
+
+        if not cv2.imwrite(ruta, frame):
+
+            print(
+                f"[AVISO] No se pudo guardar: {ruta}"
+            )
 
 
-# ======================= Bucle de cámara =======================
+# ==========================================
+# DIBUJAR RESULTADOS YOLO
+# ==========================================
+
+def dibujar_resultado(frame, resultado):
+
+    anotado = frame.copy()
+
+    cm.dibujar_guia(anotado)
+
+    estado = resultado["estado"]
+
+    categoria = resultado["categoria"]
+
+    confianza = resultado["confianza"]
+
+    color = COLORES_ESTADO[estado]
+
+    h, w = anotado.shape[:2]
+
+    for deteccion in resultado["detecciones"]:
+
+        x1, y1, x2, y2 = (
+            deteccion["coordenadas"]
+        )
+
+        x1 = max(0, min(w - 1, x1))
+        x2 = max(0, min(w - 1, x2))
+
+        y1 = max(0, min(h - 1, y1))
+        y2 = max(0, min(h - 1, y2))
+
+        nombre = deteccion["categoria"]
+
+        probabilidad = (
+            deteccion["confianza"] * 100
+        )
+
+        texto = (
+            f"{nombre} "
+            f"{probabilidad:.1f}%"
+        )
+
+        cv2.rectangle(
+            anotado,
+            (x1, y1),
+            (x2, y2),
+            color,
+            2
+        )
+
+        cv2.putText(
+            anotado,
+            texto,
+            (x1, max(20, y1 - 8)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            color,
+            1
+        )
+
+    cv2.rectangle(
+        anotado,
+        (0, 0),
+        (w, 65),
+        (20, 20, 20),
+        -1
+    )
+
+    cv2.putText(
+        anotado,
+        estado.upper(),
+        (15, 27),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.8,
+        color,
+        2
+    )
+
+    cv2.putText(
+        anotado,
+        f"{categoria} {confianza * 100:.1f}%",
+        (15, 52),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.55,
+        color,
+        1
+    )
+
+    return anotado
+
+
+# ==========================================
+# BUCLE DE CÁMARA
+# ==========================================
+
 def bucle(indice):
-    cap, presentes, ausentes, contada = None, 0, 0, False
+
+    cap = None
+
+    presentes = 0
+    ausentes = 0
+    contada = False
+
+    resultado_actual = None
+
+    imagen_inspeccion = None
+
+    mostrar_hasta = 0
+
+    fondo_anterior = None
+
     while True:
+
         if cap is None:
+
             cap = cm.abrir_camara(indice)
+
             if cap is None:
+
                 E["camara_ok"] = False
+
                 time.sleep(2)
+
                 continue
+
         ok, frame = cap.read()
+
         if not ok:
+
             E["camara_ok"] = False
+
+            E["ultimo"] = None
+
+            E["anotado"] = None
+
             cap.release()
+
             cap = None
+
+            presentes = 0
+            ausentes = 0
+            contada = False
+
+            resultado_actual = None
+
+            imagen_inspeccion = None
+
+            mostrar_hasta = 0
+
             time.sleep(1)
+
             continue
-        E["camara_ok"], E["ultimo"] = True, frame
+
+        E["camara_ok"] = True
+
+        E["ultimo"] = frame.copy()
+
         H, W = frame.shape[:2]
-        x0, y0 = int(W * cm.GUIA_X1), int(H * cm.GUIA_Y1)
+
+        x0 = int(W * cm.GUIA_X1)
+
+        y0 = int(H * cm.GUIA_Y1)
+
         anotado = frame.copy()
+
         cm.dibujar_guia(anotado)
 
         fondo = E["fondo"]
+
+        # Reiniciar la inspección si se calibra
+        # nuevamente el fondo.
+        if fondo is not fondo_anterior:
+
+            presentes = 0
+            ausentes = 0
+            contada = False
+
+            resultado_actual = None
+
+            imagen_inspeccion = None
+
+            mostrar_hasta = 0
+
+            fondo_anterior = fondo
+
         if fondo is not None:
+
             if fondo.shape != frame.shape:
-                fondo = cv2.resize(fondo, (W, H))
-            b = botella(segmentar(frame, fondo))
+
+                fondo = cv2.resize(
+                    fondo,
+                    (W, H)
+                )
+
+            b = botella(
+                segmentar(frame, fondo)
+            )
+
             if b:
-                presentes, ausentes = presentes + 1, 0
-                if presentes >= FRAMES_ESTABLE and not contada and E["modelo"] and E["conteo_activo"]:
-                    fallas = evaluar(caracteristicas(frame, *b))
-                    registrar(fallas, frame)
-                    contada = True
-                    E["resultado"] = (not fallas, ", ".join(fallas), time.time())
+
+                presentes += 1
+
+                ausentes = 0
+
+                if (
+                    presentes >= FRAMES_ESTABLE
+                    and not contada
+                    and inspector.disponible()
+                    and E["conteo_activo"]
+                ):
+
+                    try:
+
+                        inicio = time.perf_counter()
+
+                        # Ejecutar clasificación y detección.
+                        resultado_actual = inspector.analizar(
+                            frame
+                        )
+
+                        imagen_inspeccion = dibujar_resultado(
+                            frame,
+                            resultado_actual
+                        )
+
+                        registrar(
+                            resultado_actual,
+                            frame
+                        )
+
+                        contada = True
+
+                        E["resultado"] = resultado_actual
+
+                        E["error"] = None
+
+                        mostrar_hasta = (
+                            time.monotonic()
+                            + TIEMPO_RESULTADO
+                        )
+
+                        tiempo = (
+                            time.perf_counter() - inicio
+                        ) * 1000
+
+                        estado = resultado_actual["estado"]
+
+                        categoria = resultado_actual["categoria"]
+
+                        confianza = resultado_actual["confianza"]
+
+                        print(
+                            f"[YOLO] {estado.upper()} | "
+                            f"{categoria} | "
+                            f"{confianza * 100:.1f}% | "
+                            f"{tiempo:.1f} ms"
+                        )
+
+                    except Exception as error:
+
+                        print(
+                            f"[ERROR YOLO] {error}"
+                        )
+
+                        E["error"] = str(error)
+
+                        E["conteo_activo"] = False
+
+                        contada = True
+
+                        resultado_actual = None
+
+                        imagen_inspeccion = None
+
+                        mostrar_hasta = 0
+
+                color = (0, 255, 255)
+
+                if contada and resultado_actual:
+
+                    color = COLORES_ESTADO[
+                        resultado_actual["estado"]
+                    ]
+
+                cv2.rectangle(
+                    anotado,
+                    (
+                        x0 + b[0],
+                        y0 + b[1]
+                    ),
+                    (
+                        x0 + b[0] + b[2],
+                        y0 + b[1] + b[3]
+                    ),
+                    color,
+                    2
+                )
+
+                if contada and resultado_actual:
+
+                    cv2.putText(
+                        anotado,
+                        resultado_actual["estado"].upper(),
+                        (15, 30),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.8,
+                        color,
+                        2
+                    )
+
             else:
-                presentes, ausentes = 0, ausentes + 1
+
+                presentes = 0
+
+                ausentes += 1
+
                 if ausentes >= FRAMES_AUSENTE:
+
                     contada = False
-            if b:
-                res, color = E["resultado"], (0, 255, 255)
-                if res and time.time() - res[2] < 2.5 and contada:
-                    color = (0, 200, 0) if res[0] else (0, 0, 255)
-                    txt = "OK" if res[0] else "DEFECTO: " + res[1]
-                    cv2.putText(anotado, txt, (x0, max(30, y0 + b[1] - 12)),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2)
-                cv2.rectangle(anotado, (x0 + b[0], y0 + b[1]),
-                              (x0 + b[0] + b[2], y0 + b[1] + b[3]), color, 2)
-        E["anotado"] = cv2.imencode(".jpg", anotado, [cv2.IMWRITE_JPEG_QUALITY, 75])[1].tobytes()
+
+                    resultado_actual = None
+
+        else:
+
+            cv2.putText(
+                anotado,
+                "FALTA CALIBRAR FONDO",
+                (15, 30),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.65,
+                (0, 200, 255),
+                2
+            )
+
+        # Mostrar durante dos segundos la imagen
+        # exacta que fue inspeccionada.
+        # La captura continúa funcionando.
+        if (
+            imagen_inspeccion is not None
+            and time.monotonic() < mostrar_hasta
+        ):
+
+            anotado = imagen_inspeccion.copy()
+
+            cv2.putText(
+                anotado,
+                "ULTIMA INSPECCION",
+                (15, H - 15),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                (255, 255, 255),
+                1
+            )
+
+        else:
+
+            imagen_inspeccion = None
+
+        correcto, jpg = cv2.imencode(
+            ".jpg",
+            anotado,
+            [
+                cv2.IMWRITE_JPEG_QUALITY,
+                75
+            ]
+        )
+
+        if correcto:
+
+            E["anotado"] = jpg.tobytes()
 
 
-# ======================= Servidor =======================
+# ==========================================
+# SERVIDOR FLASK
+# ==========================================
+
 app = Flask(__name__)
-from dataset_manager import bp_dataset
-app.register_blueprint(bp_dataset)
+
 app.secret_key = "monitor-linea-clave-secreta"
 
-# Rutas adicionales para hardware y configuración de red desde la interfaz web.
+
+# ==========================================
+# GESTOR DE DATASET
+# ==========================================
+
+from dataset_manager import bp_dataset
+
+app.register_blueprint(bp_dataset)
+
+
+# ==========================================
+# MÓDULOS DE HARDWARE
+# ==========================================
+
 from modulos_hardware import registrar_rutas
+
 registrar_rutas(app)
 
+
+# ==========================================
+# INTERFAZ DE INICIO DE SESIÓN
+# ==========================================
+
 LOGIN_HTML = """<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8">
+<html lang="es">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Iniciar sesión - Monitor de línea</title>
-<style>
-:root{--bg:#0C1B1C;--panel:#132627;--panel2:#1B3335;--line:#2A4547;--txt:#E6F2EF;--mut:#8FADA7;--bad:#F0605A;--acc:#4FC3CF}
-*{box-sizing:border-box;margin:0;padding:0}
-body{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--txt);
-font:15px/1.45 "Segoe UI",system-ui,sans-serif}
-form{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:32px 30px}
-.marca{width:46px;height:46px;border-radius:50%;margin:0 auto 18px;position:relative;
-background:repeating-conic-gradient(#F0605A 0 9deg,#B22A23 9deg 18deg)}
-.marca::after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--panel);box-shadow:inset 0 0 0 3px #F0605A}
-h1{font:600 22px/1.2 Bahnschrift,"Segoe UI Semibold",system-ui,sans-serif;text-align:center}
-p{color:var(--mut);text-align:center;font-size:14px;margin:6px 0 24px}
-label{display:block;font-size:13px;color:var(--mut);margin-bottom:6px}
-input{width:100%;padding:11px 12px;margin-bottom:16px;border-radius:8px;border:1px solid var(--line);
-background:var(--panel2);color:var(--txt);font-size:15px}
-input:focus{outline:2px solid var(--acc);outline-offset:1px;border-color:transparent}
-button{width:100%;padding:12px;border:0;border-radius:8px;background:var(--acc);color:#062123;
-font:600 15px "Segoe UI",system-ui,sans-serif;cursor:pointer}
-button:hover{filter:brightness(1.1)}
-button:focus-visible{outline:3px solid var(--txt);outline-offset:2px}
-.err{background:rgba(240,96,90,.14);color:var(--bad);font-size:14px;text-align:center;padding:9px 12px;
-border-radius:8px;margin-bottom:16px}
-</style></head><body>
-<form method="post">
-<div class="marca" aria-hidden="true"></div>
-<h1>Monitor de línea de embotellado</h1>
-<p>Inicia sesión para continuar</p>
-{ERROR}
-<label for="usuario">Usuario</label>
-<input id="usuario" name="usuario" autocomplete="username" autofocus required>
-<label for="clave">Contraseña</label>
-<input id="clave" name="clave" type="password" autocomplete="current-password" required>
-<button type="submit">Entrar</button>
-</form></body></html>"""
 
+<style>
+:root{
+    --bg:#0C1B1C;
+    --panel:#132627;
+    --panel2:#1B3335;
+    --line:#2A4547;
+    --txt:#E6F2EF;
+    --mut:#8FADA7;
+    --bad:#F0605A;
+    --acc:#4FC3CF
+}
+
+*{
+    box-sizing:border-box;
+    margin:0;
+    padding:0
+}
+
+body{
+    min-height:100vh;
+    display:grid;
+    place-items:center;
+    padding:20px;
+    background:var(--bg);
+    color:var(--txt);
+    font:15px/1.45 "Segoe UI",system-ui,sans-serif
+}
+
+form{
+    width:100%;
+    max-width:380px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:32px 30px
+}
+
+.marca{
+    width:46px;
+    height:46px;
+    border-radius:50%;
+    margin:0 auto 18px;
+    position:relative;
+    background:repeating-conic-gradient(
+        #F0605A 0 9deg,
+        #B22A23 9deg 18deg
+    )
+}
+
+.marca::after{
+    content:"";
+    position:absolute;
+    inset:9px;
+    border-radius:50%;
+    background:var(--panel);
+    box-shadow:inset 0 0 0 3px #F0605A
+}
+
+h1{
+    font:600 22px/1.2 Bahnschrift,
+        "Segoe UI Semibold",system-ui,sans-serif;
+    text-align:center
+}
+
+p{
+    color:var(--mut);
+    text-align:center;
+    font-size:14px;
+    margin:6px 0 24px
+}
+
+label{
+    display:block;
+    font-size:13px;
+    color:var(--mut);
+    margin-bottom:6px
+}
+
+input{
+    width:100%;
+    padding:11px 12px;
+    margin-bottom:16px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--panel2);
+    color:var(--txt);
+    font-size:15px
+}
+
+input:focus{
+    outline:2px solid var(--acc);
+    outline-offset:1px;
+    border-color:transparent
+}
+
+button{
+    width:100%;
+    padding:12px;
+    border:0;
+    border-radius:8px;
+    background:var(--acc);
+    color:#062123;
+    font:600 15px "Segoe UI",system-ui,sans-serif;
+    cursor:pointer
+}
+
+button:hover{
+    filter:brightness(1.1)
+}
+
+button:focus-visible{
+    outline:3px solid var(--txt);
+    outline-offset:2px
+}
+
+.err{
+    background:rgba(240,96,90,.14);
+    color:var(--bad);
+    font-size:14px;
+    text-align:center;
+    padding:9px 12px;
+    border-radius:8px;
+    margin-bottom:16px
+}
+</style>
+
+</head>
+
+<body>
+
+<form method="post">
+
+    <div class="marca" aria-hidden="true"></div>
+
+    <h1>Monitor de línea de embotellado</h1>
+
+    <p>Inicia sesión para continuar</p>
+
+    {ERROR}
+
+    <label for="usuario">Usuario</label>
+
+    <input
+        id="usuario"
+        name="usuario"
+        autocomplete="username"
+        autofocus
+        required
+    >
+
+    <label for="clave">Contraseña</label>
+
+    <input
+        id="clave"
+        name="clave"
+        type="password"
+        autocomplete="current-password"
+        required
+    >
+
+    <button type="submit">Entrar</button>
+
+</form>
+
+</body>
+</html>"""
+
+
+# ==========================================
+# AUTENTICACIÓN
+# ==========================================
 
 @app.before_request
 def exigir_login():
-    if request.endpoint in ("login", "static") or session.get("auth"):
+
+    if (
+        request.endpoint in ("login", "static")
+        or session.get("auth")
+    ):
+
         return None
+
     if request.path.startswith("/api/"):
-        return jsonify(mensaje="No autorizado. Inicia sesión."), 401
-    return redirect(url_for("login"))
+
+        return jsonify(
+            mensaje="No autorizado. Inicia sesión."
+        ), 401
+
+    return redirect(
+        url_for("login")
+    )
 
 
-@app.route("/login", methods=["GET", "POST"])
+@app.route(
+    "/login",
+    methods=["GET", "POST"]
+)
 def login():
+
     error = ""
+
     if request.method == "POST":
-        if request.form.get("usuario") == USUARIO and request.form.get("clave") == CLAVE:
+
+        usuario = request.form.get("usuario")
+
+        clave = request.form.get("clave")
+
+        if (
+            usuario == USUARIO
+            and clave == CLAVE
+        ):
+
             session["auth"] = True
-            return redirect(url_for("inicio"))
-        error = '<div class="err">Usuario o contraseña incorrectos</div>'
-    return LOGIN_HTML.replace("{ERROR}", error)
+
+            return redirect(
+                url_for("inicio")
+            )
+
+        error = (
+            '<div class="err">'
+            'Usuario o contraseña incorrectos'
+            '</div>'
+        )
+
+    return LOGIN_HTML.replace(
+        "{ERROR}",
+        error
+    )
 
 
 @app.route("/logout")
 def logout():
-    session.clear()
-    return redirect(url_for("login"))
 
+    session.clear()
+
+    return redirect(
+        url_for("login")
+    )
+
+
+# ==========================================
+# PÁGINA PRINCIPAL
+# ==========================================
 
 @app.route("/")
 def inicio():
-    return send_from_directory(AQUI, "monitor_linea.html")
 
+    return send_from_directory(
+        AQUI,
+        "monitor_linea.html"
+    )
+
+
+# ==========================================
+# TRANSMISIÓN DE VIDEO
+# ==========================================
 
 @app.route("/video_feed")
 def video_feed():
-    def generar():
-        while True:
-            jpg = E["anotado"]
-            if jpg:
-                yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
-            time.sleep(0.07)
-    return Response(generar(), mimetype="multipart/x-mixed-replace; boundary=frame")
 
+    def generar():
+
+        while True:
+
+            jpg = E["anotado"]
+
+            if jpg:
+
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n"
+                    + jpg
+                    + b"\r\n"
+                )
+
+            time.sleep(0.07)
+
+    return Response(
+        generar(),
+        mimetype=(
+            "multipart/x-mixed-replace;"
+            " boundary=frame"
+        )
+    )
+
+
+# ==========================================
+# API DE ESTADÍSTICAS
+# ==========================================
 
 @app.route("/api/estadisticas")
 def api_estadisticas():
-    with lock:
-        por_min = sum(1 for t in marcas if time.time() - t < 60)
-        return jsonify({**S, "botellas_por_min": por_min, "sistema": {
-            "camara_ok": E["camara_ok"], "fondo": E["fondo"] is not None,
-            "modelo": E["modelo"] is not None, "conteo_activo": E["conteo_activo"],
-            "fotos": {c: cm.contar_fotos(c) for c in cm.CATEGORIAS.values()}}})
 
+    with lock:
+
+        verificar_fecha()
+
+        por_min = sum(
+            1
+            for t in marcas
+            if time.time() - t < 60
+        )
+
+        return jsonify({
+            **S,
+
+            "botellas_por_min": por_min,
+
+            "ultimo_resultado": E["resultado"],
+
+            "sistema": {
+
+                "camara_ok": E["camara_ok"],
+
+                "fondo": E["fondo"] is not None,
+
+                "modelo": inspector.disponible(),
+
+                "motor": "YOLO",
+
+                "conteo_activo": E["conteo_activo"],
+
+                "error": E["error"],
+
+                "fotos": {
+                    categoria: cm.contar_fotos(categoria)
+                    for categoria in cm.CATEGORIAS.values()
+                }
+            }
+        })
+
+
+# ==========================================
+# API DE CAPTURA
+# ==========================================
 
 @app.post("/api/capturar")
 def api_capturar():
-    cat = (request.get_json(silent=True) or {}).get("categoria", "")
-    frame = E["ultimo"]
-    if frame is None:
-        return jsonify(mensaje="No hay imagen de la cámara.")
-    if cat == "fondo":
-        cv2.imwrite(FONDO_PATH, frame)
-        E["fondo"] = frame.copy()
-        return jsonify(mensaje="Fondo guardado. Ahora pulsa Entrenar modelo.")
-    if cat not in cm.CATEGORIAS.values():
-        return jsonify(mensaje="Categoría no válida.")
-    archivo = cm.siguiente_nombre(cat)
-    cv2.imwrite(archivo, frame)
-    return jsonify(mensaje=f"Guardada: {os.path.basename(archivo)}")
 
+    datos = (
+        request.get_json(silent=True)
+        or {}
+    )
+
+    categoria = datos.get(
+        "categoria",
+        ""
+    )
+
+    frame = E["ultimo"]
+
+    if frame is None or not E["camara_ok"]:
+
+        return jsonify(
+            mensaje="No hay imagen de la cámara."
+        ), 400
+
+    frame = frame.copy()
+
+    # Calibrar fondo sin botella.
+    if categoria == "fondo":
+
+        os.makedirs(
+            BASE,
+            exist_ok=True
+        )
+
+        if not cv2.imwrite(
+            FONDO_PATH,
+            frame
+        ):
+
+            return jsonify(
+                mensaje="No se pudo guardar el fondo."
+            ), 500
+
+        E["fondo"] = frame.copy()
+
+        return jsonify(
+            mensaje=(
+                "Fondo calibrado correctamente. "
+                "Sistema YOLO preparado."
+            )
+        )
+
+    if categoria not in cm.CATEGORIAS.values():
+
+        return jsonify(
+            mensaje="Categoría no válida."
+        ), 400
+
+    archivo = cm.siguiente_nombre(
+        categoria
+    )
+
+    if not cv2.imwrite(
+        archivo,
+        frame
+    ):
+
+        return jsonify(
+            mensaje="No se pudo guardar la fotografía."
+        ), 500
+
+    return jsonify(
+        mensaje=(
+            "Guardada: "
+            + os.path.basename(archivo)
+        )
+    )
+
+
+# ==========================================
+# API DE MODELOS YOLO
+# ==========================================
 
 @app.post("/api/entrenar")
 def api_entrenar():
-    return jsonify(mensaje=construir_modelo())
 
+    # Se conserva esta ruta para mantener
+    # compatibilidad con la interfaz anterior.
+    # No realiza un nuevo entrenamiento.
+
+    try:
+
+        inspector.cargar()
+
+        return jsonify(
+            mensaje=(
+                "Modelos YOLO disponibles. "
+                "No es necesario reentrenar."
+            )
+        )
+
+    except Exception as error:
+
+        return jsonify(
+            mensaje=(
+                f"Error al cargar YOLO: {error}"
+            )
+        ), 500
+
+
+# ==========================================
+# API DE CONTROL DE CONTEO
+# ==========================================
 
 @app.post("/api/conteo")
 def api_conteo():
-    E["conteo_activo"] = bool((request.get_json(silent=True) or {}).get("activo", True))
-    return jsonify(ok=True)
 
+    datos = (
+        request.get_json(silent=True)
+        or {}
+    )
+
+    activo = bool(
+        datos.get("activo", True)
+    )
+
+    E["conteo_activo"] = activo
+
+    if activo:
+
+        E["error"] = None
+
+    return jsonify(
+        ok=True,
+        activo=activo
+    )
+
+
+# ==========================================
+# PROGRAMA PRINCIPAL
+# ==========================================
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--camara", type=int, default=cm.CAMARA_INDEX)
-    ap.add_argument("--puerto", type=int, default=5000)
-    a = ap.parse_args()
+
+    parser = argparse.ArgumentParser(
+        description=(
+            "Sistema de monitoreo de botellas "
+            "mediante YOLO."
+        )
+    )
+
+    parser.add_argument(
+        "--camara",
+        type=int,
+        default=cm.CAMARA_INDEX
+    )
+
+    parser.add_argument(
+        "--puerto",
+        type=int,
+        default=5000
+    )
+
+    args = parser.parse_args()
+
+    print("\n" + "=" * 60)
+
+    print("SISTEMA DE MONITOREO")
+
+    print("INSPECCIÓN DE BOTELLAS MEDIANTE YOLO")
+
+    print("=" * 60)
+
+    # Preparar carpetas.
     cm.preparar_carpetas()
-    E["fondo"] = cv2.imread(FONDO_PATH)
-    if os.path.exists(MODELO_PATH):
-        with open(MODELO_PATH, "rb") as f:
-            E["modelo"] = pickle.load(f)
-    threading.Thread(target=bucle, args=(a.camara,), daemon=True).start()
-    print(f"Abre http://localhost:{a.puerto}")
-    app.run(host="0.0.0.0", port=a.puerto, threaded=True)
+
+    # Cargar fondo de referencia.
+    if os.path.isfile(FONDO_PATH):
+
+        E["fondo"] = cv2.imread(
+            FONDO_PATH
+        )
+
+    if E["fondo"] is None:
+
+        print(
+            "[AVISO] Falta calibrar el fondo."
+        )
+
+    else:
+
+        print(
+            "[OK] Fondo de referencia cargado."
+        )
+
+    # Cargar ambos modelos una sola vez.
+    try:
+
+        inspector.cargar()
+
+    except Exception as error:
+
+        print(
+            f"[ERROR] No se pudo iniciar YOLO: {error}"
+        )
+
+        raise SystemExit(1)
+
+    # Iniciar procesamiento de cámara.
+    hilo_camara = threading.Thread(
+        target=bucle,
+        args=(args.camara,),
+        daemon=True
+    )
+
+    hilo_camara.start()
+
+    print("\n" + "=" * 60)
+
+    print("SERVIDOR PREPARADO")
+
+    print("Motor de inspección: YOLO")
+
+    print("Clasificación: DISPONIBLE")
+
+    print("Detección: DISPONIBLE")
+
+    print(f"Índice de cámara: {args.camara}")
+
+    print(f"Dirección: http://localhost:{args.puerto}")
+
+    print("=" * 60 + "\n")
+
+    app.run(
+        host="0.0.0.0",
+        port=args.puerto,
+        threaded=True,
+        use_reloader=False
+    )

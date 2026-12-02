@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -7,85 +8,347 @@
 <title>Monitor de Línea de Embotellado</title>
 <link rel="stylesheet" href="/static/css/estilos.css">
 </head>
+
 <body>
 <div class="wrap">
 
 <header>
-  <h1><span class="marca" aria-hidden="true"></span>Monitor de línea de embotellado<small>Inspección visual, operación continua 24/7</small></h1>
+  <h1>
+    <span class="marca" aria-hidden="true"></span>
+    Monitor de línea de embotellado
+    <small>Inspección visual mediante inteligencia artificial YOLO</small>
+  </h1>
+
   <div class="hright">
-    
-    <div class="status" id="status"><i class="dot"></i><span id="statusTxt">EN OPERACIÓN</span></div>
-    <div class="clock"><b id="hora">--:--:--</b><span id="fecha"></span></div>
-  <div class="menu-wrap">
-    <button class="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menuPanel"><span></span><span></span><span></span></button>
-    <nav class="menu-panel" id="menuPanel" hidden>
-      <a href="/">Monitor de línea</a><a href="/servos">Servomotores</a><a href="/bomba">Control de bomba</a><a href="/vibracion">Sensores de vibración</a><a href="/wifi">Configurar Wi-Fi</a><a href="/dataset">Gestor de imágenes YOLO</a><a href="/temperatura">Sensor de temperatura</a><a href="/logout">Cerrar sesión</a>
-    </nav>
-  </div>
+
+    <div class="status" id="status">
+      <i class="dot"></i>
+      <span id="statusTxt">INICIANDO SISTEMA</span>
+    </div>
+
+    <div class="clock">
+      <b id="hora">--:--:--</b>
+      <span id="fecha"></span>
+    </div>
+
+    <div class="menu-wrap">
+
+      <button
+        class="menu-toggle"
+        type="button"
+        aria-label="Abrir menú"
+        aria-expanded="false"
+        aria-controls="menuPanel">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <nav class="menu-panel" id="menuPanel" hidden>
+        <a href="/">Monitor de línea</a>
+        <a href="/servos">Servomotores</a>
+        <a href="/bomba">Control de bomba</a>
+        <a href="/vibracion">Sensores de vibración</a>
+        <a href="/wifi">Configurar Wi-Fi</a>
+        <a href="/dataset">Gestor de imágenes YOLO</a>
+        <a href="/temperatura">Sensor de temperatura</a>
+        <a href="/logout">Cerrar sesión</a>
+      </nav>
+
+    </div>
   </div>
 </header>
 
+
+<!-- =====================================
+     INDICADORES PRINCIPALES
+====================================== -->
+
 <section class="grid kpis">
-  <div class="card kpi acc"><div class="lbl">Botellas inspeccionadas</div><div class="val" id="total">0</div><div class="sub" id="rate">0 botellas/min</div></div>
-  <div class="card kpi ok"><div class="lbl">Aprobadas</div><div class="val" id="buenas">0</div><div class="sub" id="pctBuenas">0 %</div></div>
-  <div class="card kpi bad"><div class="lbl">Dañadas / rechazadas</div><div class="val" id="danadas">0</div><div class="sub" id="pctDanadas">0 %</div></div>
-  <div class="card kpi"><div class="lbl">Tiempo en operación</div><div class="val" id="uptime" style="font-size:34px;padding-top:6px">00:00:00</div><div class="sub">desde que abriste esta página</div></div>
+
+  <div class="card kpi acc">
+    <div class="lbl">Botellas inspeccionadas</div>
+    <div class="val" id="total">0</div>
+    <div class="sub" id="rate">0 botellas/min</div>
+  </div>
+
+  <div class="card kpi ok">
+    <div class="lbl">Aprobadas</div>
+    <div class="val" id="buenas">0</div>
+    <div class="sub" id="pctBuenas">0 %</div>
+  </div>
+
+  <div class="card kpi bad">
+    <div class="lbl">Dañadas / rechazadas</div>
+    <div class="val" id="danadas">0</div>
+    <div class="sub" id="pctDanadas">0 %</div>
+  </div>
+
+  <div class="card kpi">
+    <div class="lbl">En revisión</div>
+    <div class="val" id="revision" style="color:#EAB54F">0</div>
+    <div class="sub" id="pctRevision">0 %</div>
+  </div>
+
+  <div class="card kpi">
+    <div class="lbl">Tiempo en operación</div>
+    <div
+      class="val"
+      id="uptime"
+      style="font-size:34px;padding-top:6px">
+      00:00:00
+    </div>
+    <div class="sub">desde que abriste esta página</div>
+  </div>
+
 </section>
+
+
+<!-- =====================================
+     ALERTAS Y TELEMETRÍA
+====================================== -->
 
 <section class="grid two">
-  <div class="card"><h2>Alertas <span id="nAle">0 activas</span></h2><ul class="log" id="alertas"></ul></div>
-  <div class="card"><h2>Telemetría del equipo <span id="telSim"></span></h2>
-    <div class="grid three" id="tel"></div>
-    <div class="def" style="margin:14px 0 0"><div class="row"><span>Salud del equipo</span><b id="salTxt">100 %</b></div>
-      <div class="track"><div class="fill" id="salBar" style="width:100%;background:var(--ok)"></div></div></div>
+
+  <div class="card">
+
+    <h2>
+      Alertas
+      <span id="nAle">0 activas</span>
+    </h2>
+
+    <ul class="log" id="alertas"></ul>
+
   </div>
+
+  <div class="card">
+
+    <h2>
+      Telemetría del equipo
+      <span id="telSim"></span>
+    </h2>
+
+    <div class="grid three" id="tel"></div>
+
+    <div class="def" style="margin:14px 0 0">
+
+      <div class="row">
+        <span>Salud del equipo</span>
+        <b id="salTxt">100 %</b>
+      </div>
+
+      <div class="track">
+        <div
+          class="fill"
+          id="salBar"
+          style="width:100%;background:var(--ok)">
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
 </section>
+
+
+<!-- =====================================
+     PRODUCCIÓN Y DEFECTOS
+====================================== -->
 
 <section class="grid main">
+
   <div class="card">
-    <h2>Producción por hora <span>Hoy <button class="btn sec" id="csv" style="padding:4px 10px;font-size:12px;margin-left:10px">Exportar CSV</button></span></h2>
+
+    <h2>
+      Producción por hora
+
+      <span>
+        Hoy
+
+        <button
+          class="btn sec"
+          id="csv"
+          style="padding:4px 10px;font-size:12px;margin-left:10px">
+          Exportar CSV
+        </button>
+
+      </span>
+
+    </h2>
+
     <div class="chart" id="chart"></div>
+
     <div class="axis" id="axis"></div>
-    <div class="legend"><div><b style="background:var(--ok)"></b>Aprobadas</div><div><b style="background:var(--bad)"></b>Dañadas</div></div>
+
+    <div class="legend">
+
+      <div>
+        <b style="background:var(--ok)"></b>
+        Aprobadas
+      </div>
+
+      <div>
+        <b style="background:var(--bad)"></b>
+        Rechazadas
+      </div>
+
+      <div>
+        <b style="background:#EAB54F"></b>
+        En revisión
+      </div>
+
+    </div>
+
   </div>
+
   <div class="grid" style="align-content:start">
+
     <div class="card">
-      <h2>Tipo de defecto <span id="defTotal"></span></h2>
+
+      <h2>
+        Tipo de defecto
+        <span id="defTotal"></span>
+      </h2>
+
       <div id="defs"></div>
+
     </div>
+
     <div class="card">
+
       <h2>Últimos eventos</h2>
+
       <ul class="log" id="log"></ul>
+
     </div>
+
   </div>
+
 </section>
 
+
+<!-- =====================================
+     CÁMARA E INSPECCIÓN YOLO
+====================================== -->
+
 <section class="card" style="margin-top:16px">
+
   <div class="camhead">
-    <div><h2 style="margin:0">Cámara y entrenamiento</h2><p>El video y las herramientas de entrenamiento aparecen solo cuando tú lo decides.</p></div>
-    <button class="btn" id="camBtn">Mostrar cámara</button>
+
+    <div>
+
+      <h2 style="margin:0">
+        Cámara e inspección YOLO
+      </h2>
+
+      <p>
+        Monitoreo en tiempo real mediante modelos
+        de clasificación y detección de defectos.
+      </p>
+
+    </div>
+
+    <button class="btn" id="camBtn">
+      Mostrar cámara
+    </button>
+
   </div>
-  <div class="camwrap" id="camwrap"><div class="camin">
-    <div class="camtools">
-      <select id="tCat" aria-label="Categoría">
-        <option value="buenas">buenas</option><option value="tapa_faltante">tapa_faltante</option>
-        <option value="etiqueta_mala">etiqueta_mala</option><option value="deformada">deformada</option>
-        <option value="fondo">fondo (sin botella)</option></select>
-      <button class="btn sec" id="tCap">Capturar foto</button>
-      <button class="btn" id="tEnt">Entrenar modelo</button>
-      <button class="btn sec" id="tPausa">Pausar conteo</button>
+
+  <div class="camwrap" id="camwrap">
+
+    <div class="camin">
+
+      <div class="camtools">
+
+        <select id="tCat" aria-label="Categoría">
+
+          <option value="buenas">
+            buenas
+          </option>
+
+          <option value="deformada">
+            deformada
+          </option>
+
+          <option value="etiqueta_mala">
+            etiqueta_mala
+          </option>
+
+          <option value="nivel_alto">
+            nivel_alto
+          </option>
+
+          <option value="nivel_bajo">
+            nivel_bajo
+          </option>
+
+          <option value="tapa_faltante">
+            tapa_faltante
+          </option>
+
+          <option value="tapa_mal_colocada">
+            tapa_mal_colocada
+          </option>
+
+          <option value="fondo">
+            fondo (sin botella)
+          </option>
+
+        </select>
+
+        <button class="btn sec" id="tCap">
+          Capturar foto
+        </button>
+
+        <button class="btn" id="tEnt">
+          Verificar modelos YOLO
+        </button>
+
+        <button class="btn sec" id="tPausa">
+          Pausar conteo
+        </button>
+
+      </div>
+
+      <p
+        id="tFotos"
+        style="font-size:12px;color:var(--mut);margin-bottom:6px">
+      </p>
+
+      <p
+        id="tnota"
+        style="font-size:13px;color:var(--acc);margin-bottom:10px">
+      </p>
+
+      <div class="video">
+
+        <img id="video" alt="Cámara en vivo">
+
+        <div class="live" id="live" hidden>
+          EN VIVO
+        </div>
+
+        <div class="msg" id="camMsg">
+          Iniciando cámara…
+        </div>
+
+      </div>
+
     </div>
-    <p id="tFotos" style="font-size:12px;color:var(--mut);margin-bottom:6px"></p><p id="tnota" style="font-size:13px;color:var(--acc);margin-bottom:10px"></p>
-    <div class="video">
-      <img id="video" alt="Cámara en vivo">
-      <div class="live" id="live" hidden>EN VIVO</div>
-      <div class="msg" id="camMsg">Iniciando cámara…</div>
-    </div>
-  </div></div>
+
+  </div>
+
 </section>
 
 <footer id="foot"></footer>
+
 </div>
+
+
+<!-- =====================================
+     ARCHIVOS JAVASCRIPT
+====================================== -->
 
 <script src="/static/js/config.js"></script>
 <script src="/static/js/vista.js"></script>
@@ -94,7 +357,7 @@
 <script src="/static/js/camara.js"></script>
 <script src="/static/js/telemetria.js"></script>
 <script src="/static/js/exportar.js"></script>
-
 <script src="/static/js/menu.js"></script>
+
 </body>
 </html>
