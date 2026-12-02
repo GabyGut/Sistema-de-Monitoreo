@@ -241,3 +241,12 @@ select,.wifi-select,.wifi-password,.hardware-fields input{background:#f8fbfd;col
 input,button,select{font-family:inherit}
 :focus-visible{outline-color:#247c98}
 @media(max-width:700px){.wrap{padding:14px}.card{padding:16px}header{padding:13px 15px}}
+
+/* Distribución flexible para los indicadores de hardware reales */
+#tel{grid-template-columns:repeat(auto-fit,minmax(175px,1fr));align-items:stretch}
+#tel>.card{min-width:0;display:flex;flex-direction:column;gap:8px}
+#tel>.card .val{line-height:1.15;min-height:2.3em}
+#tel>.card .tag{align-self:flex-start;margin-top:auto}
+.two{grid-template-columns:minmax(280px,.9fr) minmax(0,1.7fr)}
+@media(max-width:980px){.two{grid-template-columns:1fr}#tel{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}}
+@media(max-width:520px){#tel{grid-template-columns:1fr 1fr}}
