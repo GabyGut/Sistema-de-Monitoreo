@@ -1125,16 +1125,9 @@ def login():
                 url_for("inicio")
             )
 
-        error = (
-            '<div class="err">'
-            'Usuario o contraseña incorrectos'
-            '</div>'
-        )
+        error = "Usuario o contraseña incorrectos"
 
-    return LOGIN_HTML.replace(
-        "{ERROR}",
-        error
-    )
+    return render_template("login.html", error=error)
 
 
 @app.route("/logout")
