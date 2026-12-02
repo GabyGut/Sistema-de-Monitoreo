@@ -28,9 +28,9 @@ function pintarTel(){
   }
  }else items.push({name:"Sensores SW-420",value:"Sin conexión",detail:vib.error||"No hay lectura de los sensores",ok:false});
  const pump=T.bomba||{};
- items.push({name:"Bomba peristáltica",value:pump.ok?(pump.encendida?"Encendida":"Apagada"):"Sin conexión",detail:pump.ok?("Modo: "+(pump.modo||"—")):(pump.error||"Estado no disponible"),ok:!!pump.ok,alert:!!pump.error});
+ items.push({name:"Bomba peristáltica",value:pump.ok?(pump.encendida?"Encendida":"Apagada"):"Sin conexión",detail:pump.ok?("Orden GPIO22 · modo: "+(pump.modo||"—")):(pump.error||"Estado no disponible"),ok:!!pump.ok,alert:!!pump.error});
  const serv=T.servos||{};
- items.push({name:"Servomotores MG995",value:serv.ok?(serv.running?"En movimiento":"Detenidos"):"Sin conexión",detail:serv.ok?("Velocidad: "+(serv.speed??"—")+"/10"):(serv.error||"Estado no disponible"),ok:!!serv.ok});
+ items.push({name:"Servomotores MG995",value:serv.ok?(serv.running?"En movimiento":"Detenidos"):"Sin conexión",detail:serv.ok?("Orden de movimiento · velocidad: "+(serv.speed??"—")+"/10"):(serv.error||"Estado no disponible"),ok:!!serv.ok});
  root.innerHTML=items.map(x=>'<article class="card kpi '+(x.alert?"bad":x.ok?"ok":"warn")+'" style="padding:14px;min-width:0"><div class="lbl">'+esc(x.name)+'</div><div class="val" style="font-size:clamp(19px,2vw,27px);overflow-wrap:anywhere">'+esc(x.value)+'</div><div class="sub">'+esc(x.detail)+'</div><span class="tag '+(x.alert?"bad":x.ok?"ok":"warn")+'">'+(x.alert?"Alerta":x.ok?"Disponible":"Sin datos")+'</span></article>').join("");
  const healthy=items.filter(x=>x.ok).length;
  const score=Math.round(healthy/items.length*100);
