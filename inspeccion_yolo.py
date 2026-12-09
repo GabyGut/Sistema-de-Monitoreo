@@ -244,30 +244,19 @@ class InspeccionYOLO:
 
     def decidir(self, categoria, confianza, defectos):
 
-        if confianza < CONFIANZA_CLASIFICACION:
-
-            return (
-                "revision",
-                "Confianza de clasificación insuficiente"
-            )
-
-        if categoria == "buenas" and not defectos:
-
+        # La clasificación determina el resultado final:
+        # buenas = botella aceptada; cualquier defecto = rechazada.
+        # El detector aporta las cajas y etiquetas visuales,
+        # pero no puede convertir una predicción en "revisión".
+        if categoria == "buenas":
             return (
                 "aceptada",
-                "Ambos modelos indican botella sin defectos"
-            )
-
-        if categoria != "buenas" and categoria in defectos:
-
-            return (
-                "rechazada",
-                "Ambos modelos coinciden en el defecto"
+                "Clasificada como botella en buen estado"
             )
 
         return (
-            "revision",
-            "Los modelos no coinciden"
+            "rechazada",
+            "Clasificada como botella defectuosa"
         )
 
 
