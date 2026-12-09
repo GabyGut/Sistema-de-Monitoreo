@@ -1,8 +1,87 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Sensores de vibración | SIMEL</title><link rel="stylesheet" href="/static/css/estilos.css"></head><body><div class="wrap">
-<header><h1><span class="marca" aria-hidden="true"></span>Sensores de vibración<small>Monitoreo de los motores y mecanismos</small></h1><div class="hright"><div class="menu-wrap"><button class="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menuPanel"><span></span><span></span><span></span></button><nav class="menu-panel" id="menuPanel" hidden><a href="/">Monitor de línea</a><a href="/servos">Servomotores</a><a href="/bomba">Control de bomba</a><a href="/vibracion" aria-current="page">Sensores de vibración</a><a href="/wifi">Configurar Wi-Fi</a><a href="/temperatura">Sensor de temperatura</a><a href="/logout">Cerrar sesión</a></nav></div></div></header>
-<main class="hardware-page"><div class="hardware-heading"><span class="eyebrow">MÓDULO DE SENSORES</span><h2>Estado de vibración</h2><p>Dos módulos SW-420 conectados a la Raspberry Pi 5.</p></div>
-<section class="card hardware-control-card"><div class="hardware-status-row"><div><span class="eyebrow">CONDICIÓN GENERAL</span><h2 id="vibEstado">Conectando…</h2><p class="muted" id="vibDetalle">Consultando entradas GPIO.</p></div><span class="tag warn" id="vibBadge">Sin datos</span></div>
-<div class="vibration-grid"><article class="vibration-card"><div class="vibration-top"><strong>Sensor 1</strong><span class="tag warn" id="sensor1Badge">Esperando</span></div><div class="vibration-count" id="sensor1Count">0</div><small>Eventos en últimos 10 segundos</small><p class="muted">GPIO17 · pin físico 11</p></article><article class="vibration-card"><div class="vibration-top"><strong>Sensor 2</strong><span class="tag warn" id="sensor2Badge">Esperando</span></div><div class="vibration-count" id="sensor2Count">0</div><small>Eventos en últimos 10 segundos</small><p class="muted">GPIO27 · pin físico 13</p></article></div>
-<div class="hardware-section"><h3>Gráfica de vibración en tiempo real</h3><p class="muted">Una sola gráfica con las dos señales. Muestra los eventos detectados durante los últimos 10 segundos; los puntos se mantienen únicamente mientras esta página está abierta.</p><div style="width:100%;height:280px;position:relative"><canvas id="graficaVibracion" role="img" aria-label="Gráfica en tiempo real de los eventos de vibración de los sensores 1 y 2" style="width:100%;height:100%;display:block"></canvas></div><div class="legend" style="margin-top:10px"><span><b style="background:#4FC3CF"></b>Sensor 1 · GPIO17</span><span><b style="background:#F0B034"></b>Sensor 2 · GPIO27</span></div></div>
-<div class="hardware-section"><h3>Umbral de vibración excesiva</h3><p class="muted">Se activa la alerta si cualquiera de los sensores registra al menos este número de pulsos en una ventana móvil de 10 segundos.</p><div class="hardware-fields single-field"><label>Eventos por 10 segundos<input id="umbral" type="number" min="2" max="100" step="1" value="8"></label></div><button class="btn" id="guardarUmbral" type="button">Guardar umbral</button></div><p class="feedback" id="vibMensaje" role="status" aria-live="polite">Lectura automática.</p></section>
-<section class="card safety-note"><h2>Cómo interpretar esta lectura</h2><p>El SW-420 entrega una señal digital; no mide aceleración en unidades físicas (g). El contador registra los pulsos recibidos y la gráfica representa esos conteos en una ventana móvil de 10 segundos.</p><p>Ajusta también el potenciómetro de cada módulo y valida el umbral con la banda en funcionamiento normal y ante una vibración anormal conocida.</p><p>La entrada se configura activa en nivel bajo por defecto. Si tu módulo activa D0 en nivel alto, define <code>SIMEL_VIBRACION_ACTIVA_BAJA=0</code> en el entorno del servicio.</p></section></main></div><script src="/static/js/menu.js"></script><script src="/static/js/vibracion.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>Sensores de vibración | SIMEL</title>
+<link rel="stylesheet" href="/static/css/estilos.css">
+<style>
+.vib-history{max-width:780px;margin:16px auto 0}
+.vib-history h2{font:600 17px var(--num);margin-bottom:7px}
+.vib-history-intro{color:var(--mut);font-size:13px;margin-bottom:16px;line-height:1.5}
+.vib-history-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.vib-history-stat{padding:14px;background:#f4f8fb;border:1px solid var(--line);border-radius:10px;min-width:0}
+.vib-history-stat span,.vib-history-stat strong{display:block}
+.vib-history-stat span{font-size:12px;color:var(--mut)}
+.vib-history-stat strong{font:600 21px var(--num);color:var(--acc);margin-top:5px;overflow-wrap:anywhere}
+.vib-history-chart{width:100%;height:270px;display:block}
+.vib-hour-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:14px}
+.vib-hour-item{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:12px;background:#f4f8fb;border:1px solid var(--line);border-radius:9px}
+.vib-hour-item span{font-size:12px;color:var(--mut)}
+.vib-hour-item strong{font:600 18px var(--num);font-variant-numeric:tabular-nums}
+.vib-hour-item small{grid-column:1/-1;color:var(--mut);font-size:11px}
+@media(max-width:650px){.vib-history-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.vib-history-chart{height:230px}}
+</style>
+</head>
+<body><div class="wrap">
+<header>
+<h1><span class="marca" aria-hidden="true"></span>Sensores de vibración<small>Monitoreo de los motores y mecanismos</small></h1>
+<div class="hright"><div class="menu-wrap">
+<button class="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menuPanel"><span></span><span></span><span></span></button>
+<nav class="menu-panel" id="menuPanel" hidden>
+<a href="/">Monitor de línea</a><a href="/servos">Servomotores</a><a href="/bomba">Control de bomba</a><a href="/vibracion" aria-current="page">Sensores de vibración</a><a href="/wifi">Configurar Wi-Fi</a><a href="/temperatura">Sensor de temperatura</a><a href="/logout">Cerrar sesión</a>
+</nav></div></div></header>
+<main class="hardware-page">
+<div class="hardware-heading"><span class="eyebrow">MÓDULO DE SENSORES</span><h2>Estado de vibración</h2><p>Dos módulos SW-420 conectados a la Raspberry Pi 5.</p></div>
+<section class="card hardware-control-card">
+<div class="hardware-status-row"><div><span class="eyebrow">CONDICIÓN GENERAL</span><h2 id="vibEstado">Conectando…</h2><p class="muted" id="vibDetalle">Consultando entradas GPIO.</p></div><span class="tag warn" id="vibBadge">Sin datos</span></div>
+<div class="vibration-grid">
+<article class="vibration-card"><div class="vibration-top"><strong>Sensor 1</strong><span class="tag warn" id="sensor1Badge">Esperando</span></div><div class="vibration-count" id="sensor1Count">0</div><small>Eventos en últimos 10 segundos</small><p class="muted">GPIO17 · pin físico 11</p></article>
+<article class="vibration-card"><div class="vibration-top"><strong>Sensor 2</strong><span class="tag warn" id="sensor2Badge">Esperando</span></div><div class="vibration-count" id="sensor2Count">0</div><small>Eventos en últimos 10 segundos</small><p class="muted">GPIO27 · pin físico 13</p></article>
+</div>
+<div class="hardware-section">
+<h3>Gráfica de vibración en tiempo real</h3>
+<p class="muted">Conteo de eventos en una ventana móvil de 10 segundos. Esta gráfica muestra únicamente la actividad reciente de la sesión.</p>
+<div style="width:100%;height:280px;position:relative"><canvas id="graficaVibracion" role="img" aria-label="Gráfica en tiempo real de los eventos de vibración de los sensores 1 y 2" style="width:100%;height:100%;display:block"></canvas></div>
+<div class="legend" style="margin-top:10px"><span><b style="background:#4FC3CF"></b>Sensor 1 · GPIO17</span><span><b style="background:#F0B034"></b>Sensor 2 · GPIO27</span></div>
+</div>
+<div class="hardware-section">
+<h3>Umbral de vibración excesiva</h3>
+<p class="muted">Se activa la alerta si cualquiera de los sensores registra al menos este número de pulsos en una ventana móvil de 10 segundos.</p>
+<div class="hardware-fields single-field"><label>Eventos por 10 segundos<input id="umbral" type="number" min="2" max="100" step="1" value="8"></label></div>
+<button class="btn" id="guardarUmbral" type="button">Guardar umbral</button>
+</div>
+<p class="feedback" id="vibMensaje" role="status" aria-live="polite">Lectura automática.</p>
+</section>
+
+<section class="card vib-history">
+<h2>Historial de vibración <span>Últimas 24 horas</span></h2>
+<p class="vib-history-intro">Registro permanente de cada evento detectado por los dos sensores. Los datos se conservan en la Raspberry Pi y no se pierden al reiniciar SIMEL.</p>
+<div class="vib-history-stats">
+<div class="vib-history-stat"><span>Eventos registrados</span><strong id="vibTotal">--</strong></div>
+<div class="vib-history-stat"><span>Promedio por hora</span><strong id="vibPromedio">--</strong></div>
+<div class="vib-history-stat"><span>Máximo en una hora</span><strong id="vibMaximo">--</strong></div>
+<div class="vib-history-stat"><span>Mínimo en una hora</span><strong id="vibMinimo">--</strong></div>
+</div>
+<div class="hardware-section">
+<h3>Eventos detectados por hora</h3>
+<div style="width:100%;height:270px;position:relative"><canvas id="graficaHistorialVibracion" class="vib-history-chart" aria-label="Historial de eventos de vibración por hora durante las últimas 24 horas"></canvas></div>
+<div class="legend"><span><b style="background:#247c98"></b>Sensor 1 · GPIO17</span><span><b style="background:#d99a2b"></b>Sensor 2 · GPIO27</span></div>
+<p class="muted" id="vibHistorialInfo" style="margin-top:12px">Cargando historial guardado…</p>
+</div>
+<div class="hardware-section">
+<h3>Detalle por hora</h3>
+<div id="vibHoras" class="vib-hour-list"><p class="muted">Cargando resumen…</p></div>
+</div>
+</section>
+
+<section class="card safety-note">
+<h2>Cómo interpretar esta lectura</h2>
+<p>El SW-420 entrega una señal digital; no mide aceleración en unidades físicas (g). El contador registra los pulsos recibidos y la gráfica en tiempo real representa esos conteos en una ventana móvil de 10 segundos.</p>
+<p>El historial guarda cada evento detectado, agrupado por hora y por sensor. Ajusta el potenciómetro de cada módulo y valida el umbral con la banda en funcionamiento normal y ante una vibración anormal conocida.</p>
+<p>La entrada se configura activa en nivel bajo por defecto. Si tu módulo activa D0 en nivel alto, define <code>SIMEL_VIBRACION_ACTIVA_BAJA=0</code> en el entorno del servicio.</p>
+</section>
+</main></div>
+<script src="/static/js/menu.js"></script>
+<script src="/static/js/vibracion.js"></script>
+<script src="/static/js/vibracion_historial.js"></script>
+</body></html>
