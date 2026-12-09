@@ -99,6 +99,7 @@ E = {
     "camara_ok": False,
     "conteo_activo": True,
     "inspeccion_activa": False,
+    "modo_inspeccion": "detenida",
     "fondo": None,
     "resultado": None,
     "error": None
@@ -1234,6 +1235,8 @@ def api_estadisticas():
 
                 "inspeccion_activa": E["inspeccion_activa"],
 
+                "modo_inspeccion": E["modo_inspeccion"],
+
                 "error": E["error"],
 
                 "fotos": {
@@ -1391,7 +1394,12 @@ def api_conteo():
 def api_inspeccion():
 
     datos = request.get_json(silent=True) or {}
-    activo = bool(datos.get("activo", False))
+    modo = datos.get("modo", "detenida")
+
+    if modo not in ("automatica", "manual", "detenida"):
+        return jsonify(mensaje="Modo de inspección no válido."), 400
+
+    activo = modo != "detenida"
 
     if activo:
         if not E["camara_ok"] or E["ultimo"] is None:
@@ -1405,16 +1413,16 @@ def api_inspeccion():
 
         E["error"] = None
 
+    E["modo_inspeccion"] = modo
     E["inspeccion_activa"] = activo
 
-    return jsonify(
-        ok=True,
-        activo=activo,
-        mensaje=(
-            "Inspección YOLO activada. Coloca las botellas en la zona de inspección."
-            if activo else "Inspección YOLO detenida."
-        )
-    )
+    mensajes = {
+        "automatica": "Revisión automática activada: YOLO inspeccionará cada botella detectada.",
+        "manual": "Inspección manual iniciada. Pulsa Detener inspección manual para finalizar.",
+        "detenida": "Inspección detenida."
+    }
+
+    return jsonify(ok=True, activo=activo, modo=modo, mensaje=mensajes[modo])
 
 
 # ==========================================

@@ -9,6 +9,7 @@ const CONFIG = {
 const $ = id => document.getElementById(id);
 
 const nombres = {
+    buenas: "Botella en buen estado",
     deformada: "Botella deformada",
     etiqueta_mala: "Etiqueta defectuosa",
     nivel_alto: "Nivel de llenado alto",

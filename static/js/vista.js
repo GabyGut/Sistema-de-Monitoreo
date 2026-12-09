@@ -91,10 +91,10 @@ function render() {
     // TIPOS DE DEFECTOS
     // =====================================
 
-    const totalDefectos = Object.keys(nombres)
+    const totalDefectos = S.buenas + Object.keys(nombres)
+        .filter(clave => clave !== "buenas")
         .reduce(
-            (total, clave) =>
-                total + (S.defectos[clave] || 0),
+            (total, clave) => total + (S.defectos[clave] || 0),
             0
         );
 
@@ -104,8 +104,9 @@ function render() {
     $("defs").innerHTML = Object.keys(nombres)
         .map(clave => {
 
-            const cantidad =
-                S.defectos[clave] || 0;
+            const cantidad = clave === "buenas"
+                ? S.buenas
+                : (S.defectos[clave] || 0);
 
             const porcentaje = totalDefectos
                 ? cantidad / totalDefectos * 100

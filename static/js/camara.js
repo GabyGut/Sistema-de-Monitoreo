@@ -160,17 +160,15 @@ $("tEnt").onclick = async () => {
 
 
 // =====================================
-// INICIAR O DETENER INSPECCIÓN YOLO
+// MODOS DE INSPECCIÓN AUTOMÁTICA Y MANUAL
 // =====================================
 
-$("tInspeccion").onclick = async () => {
-
-    const boton = $("tInspeccion");
+async function cambiarModoInspeccion(modo, botonId) {
+    const boton = $(botonId);
     boton.disabled = true;
 
     try {
-        const activo = !S.sistema.inspeccion_activa;
-        const resultado = await api("/api/inspeccion", { activo });
+        const resultado = await api("/api/inspeccion", { modo });
         nota(resultado.mensaje);
         await actualizar();
     } catch (error) {
@@ -178,7 +176,16 @@ $("tInspeccion").onclick = async () => {
     } finally {
         boton.disabled = false;
     }
-};
+}
+
+$("tAutomatica").onclick = () =>
+    cambiarModoInspeccion("automatica", "tAutomatica");
+
+$("tManualIniciar").onclick = () =>
+    cambiarModoInspeccion("manual", "tManualIniciar");
+
+$("tManualDetener").onclick = () =>
+    cambiarModoInspeccion("detenida", "tManualDetener");
 
 
 // =====================================
@@ -224,14 +231,15 @@ function pintarSistema() {
         ? "Pausar conteo"
         : "Reanudar conteo";
 
-    $("tInspeccion").textContent = s.inspeccion_activa
-        ? "Detener inspección"
-        : "Iniciar inspección";
+    const modo = s.modo_inspeccion || "detenida";
+    $("tAutomatica").classList.toggle("stop", modo === "automatica");
+    $("tAutomatica").textContent = modo === "automatica"
+        ? "Revisión automática activa"
+        : "Revisión automática";
 
-    $("tInspeccion").classList.toggle(
-        "stop",
-        Boolean(s.inspeccion_activa)
-    );
+    $("tManualIniciar").disabled = modo === "manual";
+    $("tManualDetener").disabled = modo !== "manual";
+    $("tManualIniciar").classList.toggle("sec", modo === "manual");
 
     const fotos = Object.entries(
         s.fotos || {}
