@@ -235,6 +235,15 @@ def registrar_rutas(app):
         estado = monitor_vibracion.estado()
         return (jsonify(**estado), 200 if estado["ok"] else 503)
 
+    @app.get("/api/sensores/vibracion/historial")
+    def api_historial_vibracion():
+        try:
+            from sensor_vibracion import monitor_vibracion
+            return jsonify(ok=True, **monitor_vibracion.obtener_historial(horas=24))
+        except Exception as exc:
+            app.logger.exception("No se pudo consultar el historial de vibracion.")
+            return jsonify(ok=False, error=str(exc)), 500
+
     @app.post("/api/sensores/vibracion/umbral")
     def api_umbral_vibracion():
         from sensor_vibracion import monitor_vibracion
