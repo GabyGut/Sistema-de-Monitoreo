@@ -609,8 +609,20 @@ def bucle(indice):
     mostrar_hasta = 0
 
     fondo_anterior = None
+    reinicio_anterior = 0
 
     while True:
+
+        # Rearmar la detección al cambiar el modo de inspección.
+        reinicio_actual = E.get("reiniciar_inspeccion", 0)
+        if reinicio_actual != reinicio_anterior:
+            presentes = 0
+            ausentes = 0
+            contada = False
+            resultado_actual = None
+            imagen_inspeccion = None
+            mostrar_hasta = 0
+            reinicio_anterior = reinicio_actual
 
         if cap is None:
 
@@ -1412,6 +1424,11 @@ def api_inspeccion():
             return jsonify(mensaje="Los modelos YOLO no están disponibles."), 503
 
         E["error"] = None
+
+    # Cada cambio de modo rearma el detector de presencia.
+    # Evita que contada=True bloquee las siguientes botellas.
+    if E.get("modo_inspeccion") != modo:
+        E["reiniciar_inspeccion"] = E.get("reiniciar_inspeccion", 0) + 1
 
     E["modo_inspeccion"] = modo
     E["inspeccion_activa"] = activo

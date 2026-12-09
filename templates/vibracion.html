@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><title>Sensores de vibración | SIMEL</title>
+<meta name="color-scheme" content="light"><title>Sensores de vibración | Coca-Line</title>
 <link rel="stylesheet" href="/static/css/estilos.css">
 <style>
 .vib-history{max-width:780px;margin:16px auto 0}
@@ -55,7 +55,7 @@
 
 <section class="card vib-history">
 <h2>Historial de vibración <span>Últimas 24 horas</span></h2>
-<p class="vib-history-intro">Registro permanente de cada evento detectado por los dos sensores. Los datos se conservan en la Raspberry Pi y no se pierden al reiniciar SIMEL.</p>
+<p class="vib-history-intro">Registro permanente de cada evento detectado por los dos sensores. Los datos se conservan en la Raspberry Pi y no se pierden al reiniciar Coca-Line.</p>
 <div class="vib-history-stats">
 <div class="vib-history-stat"><span>Eventos registrados</span><strong id="vibTotal">--</strong></div>
 <div class="vib-history-stat"><span>Promedio por hora</span><strong id="vibPromedio">--</strong></div>
@@ -78,7 +78,7 @@
 <h2>Cómo interpretar esta lectura</h2>
 <p>El SW-420 entrega una señal digital; no mide aceleración en unidades físicas (g). El contador registra los pulsos recibidos y la gráfica en tiempo real representa esos conteos en una ventana móvil de 10 segundos.</p>
 <p>El historial guarda cada evento detectado, agrupado por hora y por sensor. Ajusta el potenciómetro de cada módulo y valida el umbral con la banda en funcionamiento normal y ante una vibración anormal conocida.</p>
-<p>La entrada se configura activa en nivel bajo por defecto. Si tu módulo activa D0 en nivel alto, define <code>SIMEL_VIBRACION_ACTIVA_BAJA=0</code> en el entorno del servicio.</p>
+<p>La entrada se configura activa en nivel bajo por defecto. Si tu módulo activa D0 en nivel alto, define <code>Coca-Line_VIBRACION_ACTIVA_BAJA=0</code> en el entorno del servicio.</p>
 </section>
 </main></div>
 <script src="/static/js/menu.js"></script>
