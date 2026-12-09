@@ -397,8 +397,7 @@ def registrar(resultado, frame):
 
     campos = {
         "aceptada": ("buenas", "b"),
-        "rechazada": ("danadas", "d"),
-        "revision": ("revision", "r")
+        "rechazada": ("danadas", "d")
     }
 
     campo, campo_hora = campos[estado]
@@ -416,15 +415,6 @@ def registrar(resultado, frame):
             "Defectuosa: "
             + categoria.replace("_", " ")
             + f" ({confianza * 100:.1f} %)"
-        )
-
-    else:
-
-        detalle = (
-            "Revisión: "
-            + categoria
-            + f" ({confianza * 100:.1f} %). "
-            + resultado["motivo"]
         )
 
     with lock:
@@ -568,9 +558,11 @@ def dibujar_resultado(frame, resultado):
         -1
     )
 
+    etiqueta_estado = "BUENA" if estado == "aceptada" else "DEFECTUOSA"
+
     cv2.putText(
         anotado,
-        estado.upper(),
+        etiqueta_estado,
         (15, 27),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.8,
@@ -825,9 +817,15 @@ def bucle(indice):
 
                 if contada and resultado_actual:
 
+                    etiqueta_estado = (
+                        "BUENA"
+                        if resultado_actual["estado"] == "aceptada"
+                        else "DEFECTUOSA"
+                    )
+
                     cv2.putText(
                         anotado,
-                        resultado_actual["estado"].upper(),
+                        etiqueta_estado,
                         (15, 30),
                         cv2.FONT_HERSHEY_SIMPLEX,
                         0.8,
