@@ -413,8 +413,9 @@ def registrar(resultado, frame):
     elif estado == "rechazada":
 
         detalle = (
-            "Defecto: "
-            + ", ".join(defectos)
+            "Defectuosa: "
+            + categoria.replace("_", " ")
+            + f" ({confianza * 100:.1f} %)"
         )
 
     else:
@@ -727,9 +728,20 @@ def bucle(indice):
 
                         inicio = time.perf_counter()
 
-                        # Ejecutar clasificación y detección.
+                        # Recortar la botella detectada dentro de la guía.
+                        bx, by, bw, bh = b[:4]
+                        margen_x = max(8, int(bw * 0.08))
+                        margen_y = max(8, int(bh * 0.05))
+                        rx1 = max(0, x0 + bx - margen_x)
+                        ry1 = max(0, y0 + by - margen_y)
+                        rx2 = min(W, x0 + bx + bw + margen_x)
+                        ry2 = min(H, y0 + by + bh + margen_y)
+                        recorte_botella = frame[ry1:ry2, rx1:rx2]
+
+                        # Clasificar el recorte para reducir la influencia del fondo.
                         resultado_actual = inspector.analizar(
-                            frame
+                            frame,
+                            recorte=recorte_botella
                         )
 
                         imagen_inspeccion = dibujar_resultado(

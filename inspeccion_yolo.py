@@ -24,7 +24,8 @@ MODELO_DETECCION = (
 IMG_SIZE_CLASIFICACION = 224
 IMG_SIZE_DETECCION = 512
 
-CONFIANZA_DETECCION = 0.25
+CONFIANZA_DETECCION = 0.30
+CONFIANZA_DETECCION_FINAL = 0.55
 CONFIANZA_CLASIFICACION = 0.50
 
 DEVICE = "cpu"
@@ -130,7 +131,7 @@ class InspeccionYOLO:
     # ANALIZAR FOTOGRAMA
     # ======================================
 
-    def analizar(self, frame):
+    def analizar(self, frame, recorte=None):
 
         if not self.disponible():
             raise RuntimeError(
@@ -150,7 +151,7 @@ class InspeccionYOLO:
             # Clasificación general
             resultado_cls = (
                 self.modelo_clasificacion.predict(
-                    source=frame,
+                    source=(recorte if recorte is not None and recorte.size else frame),
                     imgsz=IMG_SIZE_CLASIFICACION,
                     device=DEVICE,
                     verbose=False
@@ -220,7 +221,22 @@ class InspeccionYOLO:
                 for d in detecciones
             })
 
-            # Decisión integrada
+            # Priorizar defectos localizados con confianza alta.
+            mejor_deteccion = max(
+                detecciones,
+                key=lambda d: d["confianza"],
+                default=None
+            )
+
+            origen = "clasificacion"
+            if (
+                mejor_deteccion is not None
+                and mejor_deteccion["confianza"] >= CONFIANZA_DETECCION_FINAL
+            ):
+                categoria = mejor_deteccion["categoria"]
+                confianza = mejor_deteccion["confianza"]
+                origen = "deteccion"
+
             estado, motivo = self.decidir(
                 categoria,
                 confianza,
@@ -231,6 +247,7 @@ class InspeccionYOLO:
                 "estado": estado,
                 "motivo": motivo,
                 "categoria": categoria,
+                "origen": origen,
                 "confianza": confianza,
                 "probabilidades": probabilidades,
                 "defectos": defectos,
@@ -244,20 +261,10 @@ class InspeccionYOLO:
 
     def decidir(self, categoria, confianza, defectos):
 
-        # La clasificación determina el resultado final:
-        # buenas = botella aceptada; cualquier defecto = rechazada.
-        # El detector aporta las cajas y etiquetas visuales,
-        # pero no puede convertir una predicción en "revisión".
         if categoria == "buenas":
-            return (
-                "aceptada",
-                "Clasificada como botella en buen estado"
-            )
+            return ("aceptada", "Botella clasificada como buena")
 
-        return (
-            "rechazada",
-            "Clasificada como botella defectuosa"
-        )
+        return ("rechazada", f"Defecto identificado: {categoria}")
 
 
 # ==========================================
