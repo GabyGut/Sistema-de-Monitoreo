@@ -160,6 +160,28 @@ $("tEnt").onclick = async () => {
 
 
 // =====================================
+// INICIAR O DETENER INSPECCIÓN YOLO
+// =====================================
+
+$("tInspeccion").onclick = async () => {
+
+    const boton = $("tInspeccion");
+    boton.disabled = true;
+
+    try {
+        const activo = !S.sistema.inspeccion_activa;
+        const resultado = await api("/api/inspeccion", { activo });
+        nota(resultado.mensaje);
+        await actualizar();
+    } catch (error) {
+        nota(error.message);
+    } finally {
+        boton.disabled = false;
+    }
+};
+
+
+// =====================================
 // PAUSAR O REANUDAR CONTEO
 // =====================================
 
@@ -201,6 +223,15 @@ function pintarSistema() {
     $("tPausa").textContent = s.conteo_activo
         ? "Pausar conteo"
         : "Reanudar conteo";
+
+    $("tInspeccion").textContent = s.inspeccion_activa
+        ? "Detener inspección"
+        : "Iniciar inspección";
+
+    $("tInspeccion").classList.toggle(
+        "stop",
+        Boolean(s.inspeccion_activa)
+    );
 
     const fotos = Object.entries(
         s.fotos || {}

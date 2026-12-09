@@ -108,6 +108,11 @@ function setStatus(conectado) {
         texto = "FALTA CALIBRAR FONDO";
         correcto = false;
 
+    } else if (!s.inspeccion_activa) {
+
+        texto = "INSPECCIÓN DETENIDA";
+        correcto = false;
+
     } else if (!s.conteo_activo) {
 
         texto = "CONTEO PAUSADO";

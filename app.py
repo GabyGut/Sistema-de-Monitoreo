@@ -98,6 +98,7 @@ E = {
     "anotado": None,
     "camara_ok": False,
     "conteo_activo": True,
+    "inspeccion_activa": False,
     "fondo": None,
     "resultado": None,
     "error": None
@@ -706,6 +707,7 @@ def bucle(indice):
                     and not contada
                     and inspector.disponible()
                     and E["conteo_activo"]
+                    and E["inspeccion_activa"]
                 ):
 
                     try:
@@ -764,6 +766,7 @@ def bucle(indice):
                         E["error"] = str(error)
 
                         E["conteo_activo"] = False
+                        E["inspeccion_activa"] = False
 
                         contada = True
 
@@ -1229,6 +1232,8 @@ def api_estadisticas():
 
                 "conteo_activo": E["conteo_activo"],
 
+                "inspeccion_activa": E["inspeccion_activa"],
+
                 "error": E["error"],
 
                 "fotos": {
@@ -1375,6 +1380,40 @@ def api_conteo():
     return jsonify(
         ok=True,
         activo=activo
+    )
+
+
+# ==========================================
+# API DE CONTROL DE INSPECCIÓN YOLO
+# ==========================================
+
+@app.post("/api/inspeccion")
+def api_inspeccion():
+
+    datos = request.get_json(silent=True) or {}
+    activo = bool(datos.get("activo", False))
+
+    if activo:
+        if not E["camara_ok"] or E["ultimo"] is None:
+            return jsonify(mensaje="La cámara todavía no está disponible."), 400
+
+        if E["fondo"] is None:
+            return jsonify(mensaje="Primero calibra el fondo sin botella."), 400
+
+        if not inspector.disponible():
+            return jsonify(mensaje="Los modelos YOLO no están disponibles."), 503
+
+        E["error"] = None
+
+    E["inspeccion_activa"] = activo
+
+    return jsonify(
+        ok=True,
+        activo=activo,
+        mensaje=(
+            "Inspección YOLO activada. Coloca las botellas en la zona de inspección."
+            if activo else "Inspección YOLO detenida."
+        )
     )
 
 
