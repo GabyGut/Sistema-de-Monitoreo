@@ -23,3 +23,6 @@ Thumbs.db
 
 # Base de datos local con historial del sensor DS18B20
 datos/temperaturas.db*
+
+# Base de datos local con historial de vibraciones SW-420
+datos/vibraciones.db*
