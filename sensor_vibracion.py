@@ -106,6 +106,7 @@ class MonitorVibracion:
         return self.estado()
 
     def obtener_historial(self, horas=24):
+        self.inicializar_base_datos()
         self._guardar_pendientes()
         ahora = datetime.now().astimezone()
         inicio = (ahora - timedelta(hours=horas)).replace(minute=0, second=0, microsecond=0)
