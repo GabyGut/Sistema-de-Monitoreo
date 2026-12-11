@@ -1,0 +1,17 @@
+[Unit]
+Description=Sistema de Inspeccion YOLO
+After=network.target droidcam.service
+Requires=droidcam.service
+
+[Service]
+Type=simple
+User=gabriel
+WorkingDirectory=/home/gabriel/Sistema-de-Monitoreo
+Environment=HOME=/home/gabriel
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/gabriel/Sistema-de-Monitoreo/.venv/bin/python /home/gabriel/Sistema-de-Monitoreo/app.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
