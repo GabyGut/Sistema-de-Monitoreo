@@ -1,0 +1,18 @@
+[Unit]
+Description=DroidCam USB Camera
+After=systemd-modules-load.service
+
+[Service]
+Type=simple
+User=gabriel
+WorkingDirectory=/home/gabriel/droidcam-linux-client
+Environment=HOME=/home/gabriel
+Environment=ANDROID_SERIAL=RF8X80BPDQE
+ExecStartPre=/bin/bash -lc 'until /usr/bin/adb get-state 2>/dev/null | grep -qx device; do sleep 2; done'
+ExecStart=/home/gabriel/droidcam-linux-client/droidcam-cli -v -nocontrols -dev=/dev/video10 adb 4747
+Restart=always
+RestartSec=5
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
